@@ -34,11 +34,21 @@
 </main>
 
 <section class="book" aria-label="Clinic diary">
-  <h2 id="clinician">Clinic diary</h2>
-  <p id="about">Open times appear here once Asha looks them up</p>
-  <div class="week-scroll" tabindex="0" role="group" aria-label="Week">
+  <header>
+    <div>
+      <h2 id="clinician">Clinic diary</h2>
+      <p id="about">Open times appear here once Asha looks them up</p>
+    </div>
+    <button type="button" class="link" id="toggle">Agent log</button>
+  </header>
+  <div class="week-scroll" id="diary" tabindex="0" role="group" aria-label="Week">
     <div class="week" id="week"></div>
   </div>
+  <div class="agent-log" id="agent-log" tabindex="0" role="group" aria-label="Agent log" hidden>
+    <ul id="rows"></ul>
+    <p>Sample timings, in milliseconds.</p>
+  </div>
+  <ol class="steps" id="steps" aria-label="Where this call is"></ol>
 </section>
 </body>
 </html>

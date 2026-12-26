@@ -4,6 +4,19 @@ const form = $("form"), input = $("msg"), send = $("send"), week = $("week");
 
 const SPECIALTIES = { primary_care: "Primary care", orthopedics: "Orthopedics" };
 const LABELS = { open: "Open", held: "Held for you", mine: "Your visit" };
+const IDENTITY = { verified: "Verified", failed_once: "Failed once", not_verified: "Not verified" };
+// The steps of each path, and which one is current at each point in the call.
+const PATHS = {
+  none: ["Greeting", "Need"],
+  new_appointment: ["Greeting", "Need", "Identity", "Specialty", "Time", "Confirm", "Anything else"],
+  change_cancel: ["Greeting", "Need", "Identity", "Find visit", "Change", "Anything else"],
+  faq: ["Greeting", "Need", "Answer", "Anything else"],
+  human: ["Greeting", "Need", "Staff"],
+};
+const STEP_NAMES = {
+  need: "Need", identity: "Identity", specialty: "Specialty", choose_time: "Time", change_visit: "Change",
+  confirm: "Confirm", anything_else: "Anything else", staff: "Staff",
+};
 const FIRST_HOUR = 8, LAST_HOUR = 17;
 const TIMEOUT_MS = 60000;
 
@@ -12,6 +25,9 @@ let request = null; // the one in progress, if any
 let ended = false;
 let diary = null;
 let canPick = false; // true only while Asha is asking for a time
+let progress = null; // the "state" of Asha's last reply
+let toolCalls = [];
+let showLog = false;
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -62,7 +78,11 @@ function showReply(reply) {
   input.placeholder = ended ? "This call has ended" : "Or type your reply";
   diary = reply.diary;
   canPick = reply.state.step === "choose_time" && !ended;
+  progress = reply.state;
+  toolCalls.push(...reply.tool_calls);
   drawDiary();
+  drawLog();
+  drawSteps();
 }
 
 async function ask(url, body) {
@@ -123,6 +143,10 @@ function startOver() {
   ended = false;
   diary = null;
   canPick = false;
+  progress = null;
+  toolCalls = [];
+  drawLog();
+  drawSteps();
   input.value = "";
   input.disabled = send.disabled = false;
   input.placeholder = "Or type your reply";
@@ -189,10 +213,61 @@ function drawDiary() {
   if (diary) parts.push(...diary.blocks.map(drawBlock));
   week.replaceChildren(...parts);
 
+  drawHeading();
+}
+
+function drawHeading() {
+  $("toggle").textContent = showLog ? "Back to diary" : "Agent log";
+  $("diary").hidden = showLog;
+  $("agent-log").hidden = !showLog;
+  if (showLog) {
+    $("clinician").textContent = "Agent log";
+    $("about").textContent = "What Asha knows and what it has done";
+    return;
+  }
+  const monday = diary && parse(diary.week_start);
   $("clinician").textContent = diary ? diary.clinician : "Clinic diary";
   $("about").textContent = diary
     ? `${SPECIALTIES[diary.specialty]}, ${weekTitle(monday, new Date(monday.getTime() + 4 * 86400000))}. Grey times are taken.`
     : "Open times appear here once Asha looks them up";
+}
+
+// ---------- Agent log and progress ----------
+
+function heldTime() {
+  const held = diary?.blocks.find((block) => block.status === "held");
+  if (!held) return "None";
+  const start = parse(held.start), hour = start.getUTCHours();
+  const day = `${format(start, { weekday: "short" })} ${format(start, { day: "numeric", month: "short" })}`;
+  return `${day} at ${clock(hour, start.getUTCMinutes())} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+function drawLog() {
+  const rows = [
+    ["Identity", IDENTITY[progress?.identity ?? "not_verified"], ""],
+    ["Specialty", diary ? SPECIALTIES[diary.specialty] : "Not set", ""],
+    ["Time held", heldTime(), ""],
+    ...toolCalls.map((call) => [call.name, call.result, String(call.latency_ms)]),
+  ];
+  $("rows").replaceChildren(...rows.map((cells) => {
+    const row = make("li");
+    row.append(...cells.map((text) => make("span", "", text)));
+    return row;
+  }));
+}
+
+function drawSteps() {
+  const { path, step } = progress ?? { path: "none", step: "need" };
+  const steps = PATHS[path];
+  // Moving a visit picks and confirms a time inside "Change".
+  const name = path === "change_cancel" && ["choose_time", "confirm"].includes(step) ? "Change" : STEP_NAMES[step];
+  const current = step === "ended" ? steps.length : steps.indexOf(name);
+  $("steps").replaceChildren(...steps.map((label, index) => {
+    const item = make("li", index < current ? "done" : index === current ? "current" : "", label);
+    if (index === current) item.setAttribute("aria-current", "step");
+    if (index < current) item.append(make("span", "hidden", ", done"));
+    return item;
+  }));
 }
 
 // ---------- Start ----------
@@ -205,4 +280,8 @@ form.addEventListener("submit", (event) => {
   say(text);
 });
 $("restart").addEventListener("click", startOver);
+$("toggle").addEventListener("click", () => {
+  showLog = !showLog;
+  drawHeading();
+});
 startOver();

@@ -3,7 +3,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from api.main import app
+from api.main import UI_DIR, app
 
 client = TestClient(app)
 MAYA = "Maya Fernandes, 14 March 1988"
@@ -161,3 +161,70 @@ def test_an_emergency_is_caught_even_after_the_call_ends(caller):
     caller.say("Talk to a person")
     assert caller.say("I have chest pain") == "Call your local emergency number now."
     assert caller.state["emergency"]
+
+
+# For the agent log and the progress line
+
+def used(caller):
+    return [(call["name"], call["result"]) for call in caller.last["tool_calls"]]
+
+
+def test_each_reply_lists_only_its_own_tool_calls(caller):
+    assert used(caller) == []
+    caller.say("Book a visit")
+    assert used(caller) == []
+    caller.say(MAYA)
+    assert used(caller) == [("find_patient", "1 match")]
+    caller.say("Primary care")
+    assert used(caller) == [("search_slots", "3 open times")]
+    caller.say("Tue 10:00")
+    assert used(caller) == []
+    caller.say("Yes")
+    assert used(caller) == [("book_appointment", "Confirmed")]
+    caller.say("Change or cancel")
+    assert used(caller) == [("list_appointments", "2 upcoming")]
+
+
+@pytest.mark.parametrize("turns, call", [
+    (["Where do I park?"], ("search_faq", "1 answer found")),
+    (["Book a visit", "Maya"], ("find_patient", "No match")),
+    (["Change or cancel", MAYA, "Cancel it", "Yes"], ("cancel_appointment", "Cancelled, time freed")),
+    (["Change or cancel", MAYA, "Move it", "Thu 9:00", "Yes"], ("reschedule", "Confirmed")),
+    (["Talk to a person"], ("handoff", "Summary sent to front desk")),
+    (["Book a visit", MAYA, "Something else"], ("handoff", "Summary sent to right team")),
+    (["I have chest pain"], ("emergency_check", "Matched, sent to staff")),
+])
+def test_tool_calls_never_include_patient_details(caller, turns, call):
+    caller.say(*turns)
+    assert used(caller)[-1] == call
+    # Everything the agent log and progress line show, besides the diary
+    shown = str([caller.last["tool_calls"], caller.state])
+    assert "1988" not in shown and "Fernandes" not in shown
+
+
+def test_every_path_and_step_is_on_the_progress_line(caller):
+    script = (UI_DIR / "chat.js").read_text(encoding="utf-8")
+    talks = [
+        ["Book a visit", MAYA, "Primary care", "Tue 10:00", "Yes", "yes", "No, that's all"],
+        ["Change or cancel", MAYA, "Move it", "Thu 9:00", "Yes", "No, that's all"],
+        ["Where do I park?", "No"],
+        ["Talk to a person"],
+    ]
+    for turns in talks:
+        caller = Caller()
+        for text in turns:
+            caller.say(text)
+            assert f"  {caller.state['path']}: [" in script
+            assert caller.state["step"] == "ended" or f"{caller.state['step']}: \"" in script
+
+
+def test_staff_messages_match_the_design(caller):
+    caller.say("Talk to a person")
+    assert caller.note == "They will see what you've told me and check who you are."
+    other = Caller()
+    assert other.say("Book a visit", MAYA, "Something else") == "Connecting you to the right team."
+
+
+def test_yes_to_anything_else_goes_back_to_the_need_step(caller):
+    caller.say("Where do I park?", "yes")
+    assert (caller.state["path"], caller.state["step"]) == ("none", "need")

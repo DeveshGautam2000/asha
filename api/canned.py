@@ -20,7 +20,7 @@ from agent.prompts import (
     WHAT_ELSE,
 )
 from agent.safety import is_emergency
-from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply
+from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply, ToolCall
 from mock_epic.seed import BUSY, CLINICIANS, FREE
 
 SAMPLE_MONDAY = date(2027, 1, 4)
@@ -44,6 +44,18 @@ CHOICES = {
     "change_visit": ["Move it", "Cancel it"],
     "confirm": ["Yes", "No"],
     "anything_else": ["No, that's all", "Book a visit", "Change or cancel", "What should I bring?"],
+}
+# Made-up results and timings from the design, for the agent log. Nothing is really called.
+SAMPLE_CALLS = {
+    "find_patient": ("1 match", 142),
+    "list_appointments": ("1 upcoming", 133),
+    "search_slots": ("3 open times", 197),
+    "search_faq": ("1 answer found", 88),
+    "book_appointment": ("Confirmed", 231),
+    "reschedule": ("Confirmed", 231),
+    "cancel_appointment": ("Cancelled, time freed", 176),
+    "handoff": ("Summary sent to front desk", 61),
+    "emergency_check": ("Matched, sent to staff", 2),
 }
 COUNTS = {1: "one time", 2: "two times", 3: "three times"}
 
@@ -78,9 +90,14 @@ class Call:
     week: int = 0
     action: str = "book"  # or "move" or "cancel"
     chosen: datetime | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)  # since Asha's last reply
     visits: list[Visit] = field(
         default_factory=lambda: [Visit("primary_care", datetime.combine(SAMPLE_MONDAY, time(15)))]
     )
+
+    def used(self, tool: str, result: str | None = None) -> None:
+        usual, latency_ms = SAMPLE_CALLS[tool]
+        self.tool_calls.append(ToolCall(name=tool, result=result or usual, latency_ms=latency_ms))
 
     def times(self, pattern: dict) -> list[tuple[datetime, int]]:
         """Return (start, minutes) for each time in this week's pattern, earliest first."""
@@ -136,6 +153,7 @@ class Call:
             replies.append(QuickReply(label="None of these"))
         else:
             replies = [QuickReply(label=label) for label in CHOICES.get(self.step, [])]
+        tool_calls, self.tool_calls = self.tool_calls, []
         return ChatResponse(
             message=Message(text=text, note=note),
             quick_replies=replies,
@@ -147,15 +165,18 @@ class Call:
                 emergency=self.emergency,
                 ended=self.step in ("staff", "ended"),
             ),
+            tool_calls=tool_calls,
         )
 
-    def hand_off(self, note: str) -> ChatResponse:
+    def hand_off(self, note: str, team: str = "the front desk") -> ChatResponse:
         self.step, self.path, self.chosen = "staff", "human", None
-        return self.say("Connecting you to the front desk.", note)
+        self.used("handoff", f"Summary sent to {team.removeprefix('the ')}")
+        return self.say(f"Connecting you to {team}.", note)
 
     def offer_times(self, when: str = "") -> ChatResponse:
         self.step, self.chosen = "choose_time", None
         count = len(self.open_times())
+        self.used("search_slots", f"{count} open time{'' if count == 1 else 's'}")
         if not count:
             return self.hand_off("I can't find an open time, so a person will help.")
         doctor = f"Dr. {CLINICIANS[self.specialty].split()[-1]}"
@@ -167,6 +188,7 @@ class Call:
         if self.path == "new_appointment":
             self.step, self.action = "specialty", "book"
             return self.say("Is this for primary care or orthopedics?")
+        self.used("list_appointments", f"{len(self.visits)} upcoming" if self.visits else "None found")
         if not self.visits:
             self.step = "anything_else"
             return self.say("You have no upcoming visits. Would you like to book one?")
@@ -179,11 +201,14 @@ class Call:
         text = " ".join(raw.lower().split())
         if is_emergency(raw):
             self.step, self.path, self.chosen, self.emergency = "staff", "human", None, True
+            self.used("emergency_check")
             return self.say(EMERGENCY, EMERGENCY_NOTE)
         if self.step in ("staff", "ended"):
             return self.say("This call has ended.")
         if PERSON.search(text):
-            return self.hand_off("They will see what you've told me, so you won't need to repeat it.")
+            if self.verified:
+                return self.hand_off("They will see what you've told me, so you won't need to repeat it.")
+            return self.hand_off("They will see what you've told me and check who you are.")
         return getattr(self, f"at_{self.step}")(text, slot_id)
 
     def at_need(self, text: str, slot_id: str | None) -> ChatResponse:
@@ -197,11 +222,12 @@ class Call:
         for pattern, answer in FAQ:
             if pattern.search(text):
                 self.unclear, self.step, self.path = 0, "anything_else", "faq"
+                self.used("search_faq")
                 return self.say(answer, ANYTHING_ELSE)
         self.unclear += 1
         if self.unclear > 1:
             return self.hand_off("I'm not sure I can help with that, but they can.")
-        self.step = "need"
+        self.step, self.path = "need", "none"
         return self.say(CLARIFY_NEED)
 
     def at_anything_else(self, text: str, slot_id: str | None) -> ChatResponse:
@@ -209,15 +235,17 @@ class Call:
             self.step = "ended"
             return self.say(GOODBYE)
         if YES.fullmatch(text):
-            self.step = "need"
+            self.step, self.path = "need", "none"
             return self.say(WHAT_ELSE)
         return self.at_need(text, slot_id)
 
     def at_identity(self, text: str, slot_id: str | None) -> ChatResponse:
         if "maya fernandes" in text and "1988" in text:
             self.verified = True
+            self.used("find_patient")
             return self.start_task()
         self.failed_checks += 1
+        self.used("find_patient", "No match")
         if self.failed_checks > 1:
             return self.hand_off("I couldn't confirm who you are, so a person will help.")
         return self.say(IDENTITY_INCOMPLETE)
@@ -228,7 +256,7 @@ class Call:
         elif re.search(r"primary|check|general|family", text):
             self.specialty = "primary_care"
         else:
-            return self.hand_off("I can't book that specialty myself.")
+            return self.hand_off("I can't book that specialty myself.", "the right team")
         return self.offer_times()
 
     def at_choose_time(self, text: str, slot_id: str | None) -> ChatResponse:
@@ -267,6 +295,7 @@ class Call:
         if not YES.match(text):
             return self.say("Is that a yes or a no?")
         self.step = "anything_else"
+        self.used({"book": "book_appointment", "move": "reschedule", "cancel": "cancel_appointment"}[self.action])
         if self.action != "book":
             self.visits.pop()
         if self.action == "cancel":

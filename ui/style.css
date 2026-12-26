@@ -23,6 +23,7 @@ button, input { border-radius: 0; color: inherit; font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
+[hidden] { display: none !important; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Conversation */
@@ -37,14 +38,10 @@ button:disabled { cursor: default; }
 }
 .talk.emergency { --ink: #fff; background: var(--red); }
 .talk.emergency :focus-visible { outline-color: #fff; }
-.talk header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 32px 14px;
-}
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.talk header { padding: 22px 32px 14px; }
 .link {
+  flex: none;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -149,6 +146,26 @@ input::placeholder { color: inherit; opacity: 0.72; }
 .held { border: 3px dashed var(--black); background: #fff; }
 .mine { border: 2px solid var(--black); background: var(--black); color: #fff; }
 
+/* Agent log */
+.agent-log { flex: 1 1 0; min-height: 0; margin-top: 20px; overflow-y: auto; border-top: 3px solid var(--black); outline-offset: -3px; }
+.agent-log ul, .steps { margin: 0; padding: 0; list-style: none; }
+.agent-log li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 72px;
+  gap: 16px;
+  padding: 12px 0 9px;
+  border-bottom: 1px solid var(--rule);
+}
+.agent-log li :first-child { font-weight: 600; overflow-wrap: anywhere; }
+.agent-log li :last-child { text-align: right; }
+.agent-log p { margin: 14px 0; color: var(--quiet); font-size: 15px; }
+
+/* Where this call is */
+.steps { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 16px; }
+.steps li { position: relative; flex: 1 1 auto; padding: 4px 0 2px; border-top: 5px solid #dddcd6; color: var(--quiet); font-size: 15px; font-weight: 500; }
+.steps .done { border-color: var(--black); color: var(--black); }
+.steps .current { border-color: var(--marigold); color: var(--black); font-weight: 700; }
+
 @media (max-width: 900px) {
   body { flex-direction: column; height: auto; }
   .talk { width: auto; height: 100vh; height: 100dvh; min-height: 600px; }
@@ -156,7 +173,7 @@ input::placeholder { color: inherit; opacity: 0.72; }
   .scroll { padding: 0 16px; }
   .reply { padding: 0 16px 22px; }
   .book { flex: none; padding: 24px 16px; }
-  .week-scroll { flex: none; }
+  .week-scroll, .agent-log { flex: none; }
   .week { min-width: 620px; height: 680px; }
   .line.now .text { font-size: 28px; }
 }

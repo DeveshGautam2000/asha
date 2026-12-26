@@ -5,8 +5,11 @@ from threading import Lock
 from uuid import uuid4
 
 from agent.graph import start_call, take_turn
+from agent.nodes.booking import start_booking
+from agent.nodes.identity import change_patient
 from agent.state import CallState, Message
-from api.screens import just_said, screen
+from api.schemas import VisitSoFar
+from api.screens import just_said, screen, visit_so_far
 
 MAX_CALLS = 500
 MAX_STEPS_BACK = 30
@@ -50,6 +53,8 @@ def take(call: Call, text: str, slot_id: int | None) -> None:
         call.earlier = []  # a saved change can't be undone by going back
     elif not same_step(before, after):
         call.earlier = [*call.earlier, before][-MAX_STEPS_BACK:]
+    if after.verified_patient_id:  # nobody can go back into someone else's call
+        call.earlier = [old for old in call.earlier if old.verified_patient_id in (None, after.verified_patient_id)]
     call.state, call.went_back = after, False
 
 
@@ -78,3 +83,29 @@ def back(call: Call) -> None:
         "tool_calls": [],
     })
     call.went_back = True
+
+
+def visit(call: Call) -> VisitSoFar:
+    """For the panel. A handoff clears the visit, so then it shows what was known just before."""
+    known = visit_so_far(call.state)
+    if call.state.handoff_reason and call.earlier:
+        last = call.earlier[-1]
+        if last.verified_patient_id == call.state.verified_patient_id:  # never someone else's visit
+            known = visit_so_far(last).model_copy(update={"who": known.who, "can_change": []})
+    return known
+
+
+def change(call: Call, part: str) -> None:
+    """Go straight to a step in the panel. Whatever was chosen after it is cleared."""
+    before = call.state
+    if part not in visit_so_far(before).can_change:
+        return
+    if part == "when":
+        return take(call, "Choose another time", None)
+    if part == "who":
+        said, update = "Change who the visit is for", change_patient(before)
+    else:
+        said, update = "Change the clinic", start_booking(before.model_copy(update={"request_text": None}))
+    messages = [*before.messages, Message(role="patient", text=said), *update.pop("messages")]
+    call.state = before.model_copy(update={**update, "messages": messages, "tool_calls": []})
+    call.earlier, call.went_back = [*call.earlier, before][-MAX_STEPS_BACK:], False

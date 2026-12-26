@@ -39,6 +39,22 @@ class Day(BaseModel):
     slots: list[OpenTime]
 
 
+Part = Literal["who", "clinic", "when"]
+
+
+class VisitSoFar(BaseModel):
+    who: str | None = None
+    clinic: str | None = None
+    doctor: str | None = None
+    when: str | None = None
+    can_change: list[Part] = []  # by sending the choice "change-who", and so on
+
+
+class Said(BaseModel):
+    who: Literal["Asha", "You"]
+    text: str
+
+
 class TalkResponse(BaseModel):
     call_id: str
     turn: int
@@ -51,6 +67,8 @@ class TalkResponse(BaseModel):
     choices: list[Choice]
     days: list[Day]
     has_later: bool
+    visit: VisitSoFar
+    said: list[Said]  # the conversation so far
     can_type: bool
     can_go_back: bool
     ended: bool

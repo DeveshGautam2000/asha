@@ -37,9 +37,19 @@
     </form>
     <noscript><p class="help">This page needs JavaScript. You can call the front desk on 555-0142 instead.</p></noscript>
   </div>
-  <aside class="talk-side" aria-label="About Asha">
+  <aside class="talk-side" aria-label="Your visit">
+    <div>
+      <h2>Your visit so far</h2>
+      <dl class="visit" id="visit"></dl>
+    </div>
+    <details class="said">
+      <summary>What we've said</summary>
+      <div id="said" tabindex="0" role="region" aria-label="What we've said"></div>
+    </details>
+    <div class="call-us">
     <p><b>Rather call us?</b><br>555-0142, Monday to Friday, 8 AM to 5 PM</p>
     <p class="small-print">Asha is automated, and these patients are made up. In an emergency, call your local emergency number.</p>
+    </div>
   </aside>
 </div>
 <script src="/talk.js" defer></script>

@@ -145,6 +145,10 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
 graph = build_graph()
 
 
+def known_name(state: CallState) -> set[str]:
+    return {state.patient_name} if state.patient_name else set()
+
+
 def names_in(state: CallState) -> set[str]:
     """Names the patient may have just given, so the logs can mask them."""
     names = {state.given_name}
@@ -155,7 +159,7 @@ def names_in(state: CallState) -> set[str]:
 
 
 def run(state: CallState, graph) -> CallState:
-    with log_turn(state, names_in(state) if state.awaiting == "identity" else set()) as finish:
+    with log_turn(state, names_in(state) if state.awaiting == "identity" else known_name(state)) as finish:
         after = CallState.model_validate(graph.invoke(state))
         finish(after)
         return after

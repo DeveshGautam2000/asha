@@ -82,6 +82,7 @@ class CallState(BaseModel):
     given_name: str | None = None  # kept only until the patient is verified
     given_birthdate: date | None = None
     verified_patient_id: int | None = None
+    patient_name: str | None = None  # from the record, once verified. Shown on the page, never logged
     verification_attempts: int = Field(default=0, ge=0)  # failed ones
     specialty: Specialty | None = None
     visit_reason: str | None = None  # in the patient's words, so never logged

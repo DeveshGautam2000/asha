@@ -16,6 +16,16 @@ def ask_identity(state: CallState) -> dict:
     return {"awaiting": "identity", "messages": [Message(role="asha", text=ASK_IDENTITY)]}
 
 
+def change_patient(state: CallState) -> dict:
+    """Start again with someone else. Failed tries still count."""
+    done = [f"{item} (for record {state.verified_patient_id})" for item in state.done]
+    return {
+        "verified_patient_id": None, "patient_name": None, "specialty": None, "visit_reason": None,
+        "candidate_slots": [], "chosen_slot": None, "booking_key": None, "target_appointment": None, "upcoming": [],
+        "booked_visit": None, "done": done, "unclear_count": 0, **ask_identity(state),
+    }
+
+
 def check_identity(state: CallState) -> dict:
     text = state.messages[-1].text
     if WANTS_A_PERSON.search(text):
@@ -27,7 +37,10 @@ def check_identity(state: CallState) -> dict:
     problem = IDENTITY_INCOMPLETE
     if name and birthdate:
         if patient := find_patient(PatientQuery(name=name, birthdate=birthdate)):
-            return {"awaiting": None, "verified_patient_id": patient.id, "given_name": None, "given_birthdate": None}
+            return {
+                "awaiting": None, "verified_patient_id": patient.id, "patient_name": patient.name,
+                "given_name": None, "given_birthdate": None,
+            }
         # Never say which part was wrong, or whether the name is known.
         problem = IDENTITY_NOT_FOUND
 

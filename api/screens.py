@@ -7,9 +7,10 @@ question at a time with buttons, so it has its own wording here, from design/Tal
 from pydantic import BaseModel
 
 from agent import prompts
+from agent.safety import is_emergency
 from agent.state import Appointment, CallState, Message, Slot
 from agent.times import clock, full, full_day
-from api.schemas import Choice, Day, OpenTime, Step
+from api.schemas import Choice, Day, OpenTime, Said, Step, VisitSoFar
 
 STEP_NUMBERS = {"id": 1, "clinic": 2, "time": 3, "confirm": 4}
 CLINICS = {"primary_care": "primary care", "orthopedics": "orthopedics"}
@@ -47,7 +48,7 @@ CHOICES: dict[str, list[Choice]] = {
     "book_instead": [BOOK],
     "done": [Choice(id="more", label="I need something else")],
     "gone": [Choice(id="book", label="Book another visit"), Choice(id="finish", label="That's all, thanks")],
-    "answer": [Choice(id="yes", label="Yes, thanks"), Choice(id="person", label="No, talk to a person")],
+    "answer": [Choice(id="yes", label="Yes, thanks"), Choice(id="no", label="No, talk to a person")],
 }
 NO_TIMES = Choice(id="none", label="None of these work")
 
@@ -259,6 +260,50 @@ def screen(state: CallState) -> Screen:
     if earlier and shown.step != "sos":  # such as an answer to a question, before the next step
         shown.help = joined(words(earlier), shown.help)
     return shown
+
+
+# ---------- The panel ----------
+
+def visit_so_far(state: CallState) -> VisitSoFar:
+    """What Asha has understood about the visit being booked, moved or cancelled."""
+    visit = VisitSoFar(who=state.patient_name)
+    slot = when = None
+    if state.awaiting in ("visit_reason", "time", "confirm"):
+        visit.clinic = CLINICS[state.specialty].capitalize()
+        when = state.chosen_slot
+        slot = when or next(iter(state.candidate_slots), None)
+    elif state.awaiting in ("change", "confirm_cancel"):
+        slot = when = state.target_appointment.slot
+    elif not state.ended and screen(state).step == "done":
+        slot = when = state.booked_visit.slot
+    if slot:
+        visit.clinic, visit.doctor = CLINICS[slot.specialty].capitalize(), slot.clinician
+    visit.when = full(when.start) if when else None
+
+    if state.patient_name and state.awaiting in ("specialty", "visit_reason", "time", "confirm"):
+        visit.can_change.append("who")
+    if state.awaiting in ("time", "confirm") and not state.target_appointment:
+        visit.can_change.append("clinic")
+    if state.awaiting == "confirm":
+        visit.can_change.append("when")
+    return visit
+
+
+ASKS_WHO = (prompts.ASK_IDENTITY, prompts.IDENTITY_INCOMPLETE, prompts.IDENTITY_NOT_FOUND)
+NOT_DETAILS = ("Back", PERSON.label)
+
+
+def conversation(state: CallState) -> list[Said]:
+    """Everything said, without the name and date of birth the patient gave."""
+    said, asked = [], ""
+    for message in state.messages:
+        text = words([message])
+        if message.role == "asha":
+            asked = message.text
+        elif asked in ASKS_WHO and text not in NOT_DETAILS and not is_emergency(text):
+            text = "Name and date of birth given"
+        said.append(Said(who="Asha" if message.role == "asha" else "You", text=text))
+    return said
 
 
 # ---------- What was chosen ----------

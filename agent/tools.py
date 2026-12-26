@@ -42,9 +42,12 @@ class PatientQuery(BaseModel):
 
 
 class PatientMatch(BaseModel):
-    """Only the id: the agent has no need for the patient's other details."""
+    """The agent has no need for the patient's other details."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
 
     id: int
+    name: str
 
 
 @lru_cache

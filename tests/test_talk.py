@@ -471,10 +471,163 @@ def test_unusable_requests_are_refused(body):
     assert client.post("/api/talk", json=body).status_code == 422
 
 
-def test_the_reply_never_repeats_who_the_patient_is(caller):
+def test_only_the_panel_says_who_the_patient_is(caller):
     for text in BOOKED:
         caller.do(text)
-        assert "1988" not in str(caller.last) and "Fernandes" not in str(caller.last)
+        assert "1988" not in str(caller.last)
+        assert "Fernandes" not in str({**caller.last, "visit": None})
+
+
+# Your visit so far (A-4)
+
+def panel(caller):
+    visit = caller.last["visit"]
+    return visit["who"], visit["clinic"], visit["doctor"], visit["when"], visit["can_change"]
+
+
+def test_the_panel_fills_in_as_the_patient_answers(caller, no_model):
+    maya, ortiz = "Maya Fernandes", "Dr. Lena Ortiz"
+    expected = [
+        ("Book a visit", (None, None, None, None, [])),
+        (MAYA, (maya, None, None, None, ["who"])),
+        ("Primary care", (maya, "Primary care", ortiz, None, ["who", "clinic"])),
+        (TUESDAY, (maya, "Primary care", ortiz, TUESDAY, ["who", "clinic", "when"])),
+        ("Yes, book it", (maya, "Primary care", ortiz, TUESDAY, [])),
+        ("I need something else", (maya, None, None, None, [])),
+    ]
+    assert panel(caller) == (None, None, None, None, [])
+    for text, shown in expected:
+        caller.do(text)
+        assert panel(caller) == shown, text
+
+
+def test_the_panel_shows_the_visit_being_changed(caller, no_model):
+    monday = "Monday 4 January at 3:00 PM"
+    caller.do("Change or cancel a visit", MAYA)
+    assert panel(caller) == ("Maya Fernandes", "Primary care", "Dr. Lena Ortiz", monday, [])
+    caller.do("Move it")
+    assert panel(caller)[3:] == (None, ["who"])  # the clinic can't change when moving
+    caller.do(TUESDAY)
+    assert panel(caller)[3:] == (TUESDAY, ["who", "when"])
+
+
+@pytest.mark.parametrize("ending", ["I have chest pain", "Talk to a person"])
+def test_the_panel_stays_when_staff_take_over(caller, ending):
+    caller.do(*TIMES)
+    caller.type(ending)
+    assert panel(caller) == ("Maya Fernandes", "Primary care", "Dr. Lena Ortiz", None, [])
+
+
+def test_changing_the_time(caller, engine, no_model):
+    caller.do(*CONFIRM)
+    assert caller.send(choice="change-when") == "time"
+    assert (caller.visit["when"], caller.visit["clinic"]) == (None, "Primary care")
+    caller.do("Thursday 7 January at 9:00 AM", "Yes, book it")
+    assert visits(engine) == ["2027-01-04T15:00", "2027-01-07T09:00"]
+
+
+def test_changing_the_clinic_clears_the_time(caller, engine, no_model):
+    caller.do(*CONFIRM)
+    assert caller.send(choice="change-clinic") == "clinic"
+    assert panel(caller) == ("Maya Fernandes", None, None, None, ["who"])
+    assert caller.state.chosen_slot is None
+    assert caller.back() == "confirm"  # changed their mind
+    assert caller.visit["when"] == TUESDAY
+    caller.send(choice="change-clinic")
+    caller.do("Orthopedics", "Knee")
+    assert caller.visit["doctor"] == "Dr. Samuel Hale"
+    assert visits(engine) == ["2027-01-04T15:00"]
+
+
+def test_changing_who_checks_the_new_person(caller, engine, no_model):
+    caller.do(*CONFIRM)
+    assert caller.send(choice="change-who") == "id"
+    assert panel(caller) == (None, None, None, None, [])
+    assert caller.state.verified_patient_id is None
+    assert caller.do(LISA) == "clinic"
+    assert caller.visit["who"] == "Lisa Martinez"
+    caller.do("Primary care", TUESDAY, "Yes, book it")
+    lisa = caller.state.verified_patient_id
+    assert (visits(engine), visits(engine, lisa)) == (["2027-01-04T15:00"], ["2027-01-05T10:00"])
+
+
+def test_nobody_can_go_back_into_someone_elses_visit(caller):
+    caller.do(*CONFIRM)
+    caller.send(choice="change-who")
+    caller.do(LISA)
+    seen = []
+    while caller.can_go_back:
+        caller.back()
+        seen.append(caller.visit["who"])
+    assert "Maya Fernandes" not in seen
+
+
+def test_staff_see_nothing_of_the_last_persons_visit_in_the_panel(caller):
+    caller.do(*CONFIRM)
+    caller.send(choice="change-who")
+    assert caller.send(choice="person") == "staff"
+    assert panel(caller) == (None, None, None, None, [])
+
+
+def test_the_name_in_the_panel_never_reaches_the_model_or_the_logs(caller, monkeypatch, capsys):
+    sent = []
+
+    def ask(messages, answer):
+        sent.append(messages)
+        raise booking.LLMError("off")
+
+    monkeypatch.setattr(booking, "ask_json", ask)
+    caller.do(*CLINIC)
+    capsys.readouterr()
+    caller.type("something with my skin")
+    assert caller.visit["who"] == "Maya Fernandes"
+    assert sent and "Fernandes" not in str(sent)
+    logged = capsys.readouterr().out
+    assert '"turn' in logged and "Fernandes" not in logged
+
+
+def test_changing_who_gives_no_extra_tries(caller):
+    caller.do("Book a visit", "Maya Fernandes, 1 May 1990", MAYA)
+    caller.send(choice="change-who")
+    assert caller.do("Lisa Martinez, 1 May 1990") == "staff"
+
+
+def test_changing_who_keeps_earlier_work_with_its_owner(caller):
+    caller.do(*BOOKED, "I need something else", "Book a visit")
+    caller.send(choice="change-who")
+    caller.do(LISA)
+    caller.send(choice="person")
+    assert "booked Tue 5 Jan at 10:00 AM with Dr. Lena Ortiz (for record 1)" in caller.state.handoff_summary
+
+
+@pytest.mark.parametrize("before, choice", [
+    ([], "change-who"), (CLINIC, "change-clinic"), (TIMES, "change-when"), (BOOKED, "change-when"),
+    (CONFIRM, "change-doctor"), (["Talk to a person"], "change-who"),
+])
+def test_what_cannot_be_changed_stays_as_it_is(caller, before, choice):
+    caller.do(*before)
+    shown = caller.last
+    caller.send(choice=choice)
+    assert caller.last == shown
+
+
+def test_what_was_said_never_shows_the_identity_answers(caller, no_model):
+    caller.do("Book a visit", "Maya, 14 March 1988", MAYA, "Primary care", TUESDAY)
+    caller.send(choice="change-who")
+    caller.back()
+    assert [line["text"] for line in caller.said if line["who"] == "You"] == [
+        "Book a visit", "Name and date of birth given", "Name and date of birth given", "Primary care", TUESDAY,
+        "Change who the visit is for", "Back",
+    ]
+    assert caller.said[0] == {"who": "Asha", "text": "Hi, I'm Asha, the clinic's automated assistant. How can I help today?"}
+    assert "Maya" not in str(caller.said) and "1988" not in str(caller.said)
+
+
+@pytest.mark.parametrize("text", ["Talk to a person", "I have chest pain"])
+def test_other_words_at_the_identity_step_are_shown(caller, text):
+    caller.do("Book a visit")
+    caller.type(text)
+    assert {"who": "You", "text": text} in caller.said
 
 
 # The home page's choices (A-2)

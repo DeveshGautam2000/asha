@@ -109,7 +109,39 @@ function drawAnswers() {
   return [cards];
 }
 
+const PARTS = [["who", "Who"], ["clinic", "Clinic"], ["doctor", "Doctor"], ["when", "Day and time"]];
+
+function drawVisit() {
+  $("visit").replaceChildren(...PARTS.map(([part, name]) => {
+    const value = screen?.visit[part];
+    const element = make("div");
+    element.append(make("dt", "", name), make("dd", value ? "" : "not-yet", value?.replace(/ (?=[AP]M$)/, "\u00a0") ?? "Not chosen yet"));
+    if (screen?.visit.can_change.includes(part)) {
+      const change = button("link", "Change", () => {
+        if (part === "who") who.reset();  // the next person must not see these details
+        send("/api/talk", { choice: `change-${part}` });
+      });
+      change.setAttribute("aria-label", `Change ${name.toLowerCase()}`);
+      const cell = make("dd", "change");
+      cell.append(change);
+      element.append(cell);
+    }
+    return element;
+  }));
+}
+
+function drawSaid() {
+  $("said").replaceChildren(...screen.said.map(({ who, text }) => {
+    const line = make("p");
+    line.append(make("b", "", `${who}:`), ` ${text}`);
+    return line;
+  }));
+  $("said").scrollTop = $("said").scrollHeight;
+}
+
 function draw(typed) {
+  drawVisit();
+  drawSaid();
   drawSteps();
   $("back").hidden = !screen.can_go_back;
   $("done").hidden = !screen.done;
@@ -196,6 +228,8 @@ function startAgain() {
 
 // ---------- Start ----------
 
+drawVisit();
+document.querySelector(".said").addEventListener("toggle", () => { $("said").scrollTop = $("said").scrollHeight; });
 $("back").addEventListener("click", () => send("/api/talk/back", {}));
 $("person").addEventListener("click", () => send("/api/talk", { choice: "person" }));
 ownWords.addEventListener("submit", (event) => {

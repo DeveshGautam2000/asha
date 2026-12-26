@@ -235,7 +235,13 @@ Where this section and the rest of the spec disagree, this section wins.
 - **Two doctors, in order:** the first doctor's times come first, week by week, then "See another doctor's times".
   A patient moving a visit starts with the doctor they already have.
 - **`/api/talk`** also takes `turn`, so an answer sent twice counts once, and also returns `turn`, `done`, `error` and
-  `can_type`. Each choice is `{id, label, hint}`. `visit` comes with A-4. The two identity boxes are sent as one `text`.
+  `can_type`. Each choice is `{id, label, hint}`. The two identity boxes are sent as one `text`.
 - **Back** isn't offered once a visit is booked, moved or cancelled, or the call has ended. It never gives more tries at
   an identity check.
 - **Version 1's `/chat`** and its page are gone. `/api/talk` replaces them.
+- **Your visit so far (A-4):** `/api/talk` returns `visit` (`who`, `clinic`, `doctor`, `when`, `can_change`) and `said`,
+  the conversation. Change sends the choice `change-who`, `change-clinic` or `change-when`.
+- **Changing who** checks the new person's identity again. Failed tries still count, and nobody can go back into someone
+  else's visit once they are verified. The clinic can't change while moving a visit.
+- **"What we've said"** shows "Name and date of birth given" instead of the answer to the identity question.
+- **The patient's name** comes from the record for the panel. It is never logged or added to what the model is sent.

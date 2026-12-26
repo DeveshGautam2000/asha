@@ -6,7 +6,7 @@ from agent.llm import LLMError
 from api import calls
 from api.calls import Call
 from api.schemas import BackRequest, TalkRequest, TalkResponse
-from api.screens import CANT_READ, LOST, STEP_NUMBERS, chosen, screen
+from api.screens import CANT_READ, LOST, STEP_NUMBERS, chosen, conversation, screen
 
 router = APIRouter(prefix="/api/talk")
 
@@ -18,6 +18,7 @@ def show(call: Call, error: str | None = None) -> TalkResponse:
         **shown.model_dump(exclude={"error"}), error=error or (None if call.went_back else shown.error),
         call_id=state.call_id, turn=len(state.messages), step_number=STEP_NUMBERS.get(shown.step),
         has_later=shown.step == "time" and state.more_times is not None,
+        visit=calls.visit(call), said=conversation(state),
         can_type=not state.ended and shown.step != "id", can_go_back=calls.can_go_back(call), ended=state.ended,
     )
 
@@ -34,6 +35,9 @@ def talk(request: TalkRequest) -> TalkResponse:
         return show(calls.start(), LOST)
     with call.lock:
         if out_of_date(call, request.turn):
+            return show(call)
+        if request.choice and request.choice.startswith("change-"):
+            calls.change(call, request.choice.removeprefix("change-"))
             return show(call)
         said = chosen(call.state, request.choice) if request.choice else (request.text, None)
         if said is None or said[0] is None:

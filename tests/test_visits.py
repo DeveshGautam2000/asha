@@ -10,6 +10,7 @@ from api import calls, sessions
 from api import store as own
 from api.main import UI_DIR, app
 from mock_epic.models import Appointment, Slot
+from tests.conftest import without_chance
 
 MAYA = {"name": "Maya Fernandes", "birthdate": "14 March 1988"}
 MONDAY, TUESDAY = "Monday 4 January, 3:00 PM", "Tuesday 5 January at 10:00 AM"
@@ -311,7 +312,7 @@ def test_logs_say_nothing_about_the_patient(browser, capsys):
     browser.post(f"/api/visits/{visit}/restore")
     logged = capsys.readouterr().out
     assert '"action": "cancel"' in logged and '"action": "undo"' in logged
-    assert not any(detail in logged for detail in ("Maya", "Fernandes", "1988", "1990"))
+    assert not any(detail in without_chance(logged) for detail in ("Maya", "Fernandes", "1988", "1990"))
 
 
 def test_the_page_holds_nothing_private_and_is_honest_about_reminders(browser):

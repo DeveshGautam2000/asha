@@ -131,7 +131,7 @@ before the current pages were built. Results with a real model can vary between 
 
 ## Known limits
 
-**This is a demo, not something for a real clinic. Never put real patient data in it.**
+**This is demo security, not enough for a real clinic.** Never put real patient data in it.
 
 - **Security is basic.** Passwords are hashed, sessions end after 8 hours, and five wrong tries mean a one-minute wait. But
   there is one shared staff account whose password sits in a plain file, with no second step such as a code, no different

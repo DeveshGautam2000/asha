@@ -12,7 +12,7 @@ from agent.nodes import booking, intent
 from api import calls, desk, sessions, staff
 from api import store as own
 from api.main import UI_DIR, app
-from tests.conftest import STAFF
+from tests.conftest import STAFF, without_chance
 
 MAYA = "Maya Fernandes, 14 March 1988"
 CHEST_PAIN = "Actually, I have chest pain"
@@ -359,7 +359,7 @@ def test_logs_say_nothing_about_the_patient(nadia, capsys):
     nadia.post(f"/api/staff/handoffs/{people(nadia)[0]['id']}/take")
     logged = capsys.readouterr().out
     assert '"action": "take"' in logged
-    assert not any(private in logged for private in ("Maya", "1988", "555-0100", "chest"))
+    assert not any(private in without_chance(logged) for private in ("Maya", "1988", "555-0100", "chest"))
 
 
 def test_the_page(nadia):

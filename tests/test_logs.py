@@ -1,5 +1,4 @@
 import json
-import re
 import logging
 from datetime import date, timedelta
 
@@ -10,6 +9,7 @@ from agent import logs, tools
 from agent.graph import start_call, take_turn
 from agent.llm import LLMError
 from agent.nodes import intent
+from tests.conftest import without_chance
 
 MAYA = "Maya Fernandes, 14 March 1988"
 PRIVATE = ["maya", "fernandes", "1988", "14 march", "14/03", "555-0100", "5550100"]
@@ -32,8 +32,7 @@ def lines(capsys):
 
 
 def assert_private(text):
-    text = re.sub(r'"timestamp": "[^"]*"', "", text)  # its fractions of a second can look like a year
-    leaked = [detail for detail in PRIVATE if detail in text.lower()]
+    leaked = [detail for detail in PRIVATE if detail in without_chance(text).lower()]
     assert not leaked, f"{leaked} in {text}"
 
 

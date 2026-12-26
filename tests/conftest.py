@@ -16,6 +16,11 @@ from mock_epic.main import app, get_settings, get_today
 from mock_epic.seed import seed
 
 
+def without_chance(text):
+    """Logs and replies without their times and call ids, which can contain "1988" by chance."""
+    return re.sub(r"\d{4}-\d\d-\d\dT[\d:.]+Z?|\bc_[0-9a-f]{32}\b", "", text)
+
+
 def nearest_by_words(question):
     """Stands in for the FAQ search model: the share of words in common."""
     words = lambda text: set(re.findall(r"[a-z]+", text.lower()))  # noqa: E731

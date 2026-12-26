@@ -11,6 +11,7 @@ from agent.llm import LLMError
 from agent.nodes import booking, intent
 from agent.prompts import ANYTHING_ELSE, EMERGENCY
 from mock_epic.models import Appointment, Slot
+from tests.conftest import without_chance
 
 MAYA = "Maya Fernandes, 14 March 1988"
 READY = ["Book a visit", MAYA]
@@ -337,6 +338,6 @@ def test_everything_asha_says_is_short():
 
 def test_the_log_never_holds_what_the_patient_said(capsys):
     talk(*READY, "Orthopedics", "Knee", "Wed 11:00", "Yes")
-    output = capsys.readouterr().out.lower()
+    output = without_chance(capsys.readouterr().out).lower()
     assert "book_appointment" in output
     assert not [word for word in ("maya", "fernandes", "1988", "knee") if word in output]

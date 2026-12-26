@@ -16,6 +16,7 @@ from api.main import UI_DIR, app
 from api.screens import CANT_READ, LOST, NOT_CAUGHT
 from mock_epic.models import Appointment, Slot
 from mock_epic.seed import seed
+from tests.conftest import without_chance
 
 client = TestClient(app)
 TODAY = date(2027, 1, 4)
@@ -478,7 +479,7 @@ def test_unusable_requests_are_refused(body):
 def test_only_the_panel_says_who_the_patient_is(caller):
     for text in BOOKED:
         caller.do(text)
-        assert "1988" not in str(caller.last)
+        assert "1988" not in without_chance(str(caller.last))
         assert "Fernandes" not in str({**caller.last, "visit": None})
 
 

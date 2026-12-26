@@ -14,6 +14,7 @@ PARTS = Path(__file__).resolve().parent.parent / "ui" / "pages"
 PATIENT_LINKS = {
     "visits": '<a href="/visits">My visits</a>',
     "talk": '<a href="/talk">Talk to Asha</a>',
+    "person": '<button class="btn btn-secondary btn-small" id="person" type="button">Talk to a person</button>',
     "call": '<a href="tel:5550142">Call 555-0142</a>',
 }
 STAFF_PAGES = {
@@ -71,8 +72,7 @@ def staff_sign_in() -> HTMLResponse:
 
 @router.get("/talk")
 def talk() -> HTMLResponse:
-    """The version 1 chat page, until A-3 replaces it."""
-    return HTMLResponse((PARTS.parent / "talk.html").read_text(encoding="utf-8"))
+    return patient_page("Talk to Asha", part("talk"), ["visits", "person"])
 
 
 def add_staff_page(path: str, name: str) -> None:

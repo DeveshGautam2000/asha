@@ -1,0 +1,493 @@
+"""The Talk screen's API, running the real agent against the test mock Epic."""
+
+import re
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, create_engine, select
+
+from agent import tools
+from agent.llm import LLMError
+from agent.nodes import booking, changing, faq, intent
+from api import calls
+from api.main import UI_DIR, app
+from api.screens import CANT_READ, LOST, NOT_CAUGHT
+from mock_epic.models import Appointment, Slot
+from mock_epic.seed import seed
+
+client = TestClient(app)
+TODAY = date(2027, 1, 4)
+MAYA = "Maya Fernandes, 14 March 1988"
+LISA = "Lisa Martinez, 28 January 1982"  # has no visits
+TUESDAY = "Tuesday 5 January at 10:00 AM"
+CLINIC = ["Book a visit", MAYA]
+TIMES = [*CLINIC, "Primary care"]
+CONFIRM = [*TIMES, TUESDAY]
+BOOKED = [*CONFIRM, "Yes, book it"]
+
+
+class Caller:
+    """Uses the screen as a patient would: by its buttons where it can, or by typing."""
+
+    def __init__(self, **body):
+        self.last = self.post(**body)
+
+    def post(self, path="/api/talk", **body):
+        response = client.post(path, json=body)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def __getattr__(self, name):  # caller.step, caller.line, and so on
+        return self.last[name]
+
+    @property
+    def buttons(self):
+        times = {f"{day['label']} at {slot['label']}": slot["id"] for day in self.days for slot in day["slots"]}
+        return {**times, **{choice["label"]: choice["id"] for choice in self.choices}}
+
+    def send(self, path="/api/talk", **body):
+        self.last = self.post(path, call_id=self.call_id, turn=self.turn, **body)
+        return self.step
+
+    def do(self, *turns):
+        for text in turns:
+            self.send(**({"choice": self.buttons[text]} if text in self.buttons else {"text": text}))
+        return self.step
+
+    def type(self, *turns):
+        for text in turns:
+            self.send(text=text)
+        return self.step
+
+    def back(self):
+        return self.send("/api/talk/back")
+
+    @property
+    def state(self):
+        return calls.find(self.call_id).state
+
+
+@pytest.fixture
+def caller(epic):
+    return Caller()
+
+
+@pytest.fixture
+def no_model(monkeypatch):
+    def busy(*args):
+        raise LLMError("busy")
+
+    for module in (intent, booking, changing):
+        monkeypatch.setattr(module, "ask_json", busy)
+
+
+def visits(engine, patient=1):
+    with Session(engine) as session:
+        query = select(Appointment).where(Appointment.patient_id == patient, Appointment.status == "booked")
+        return sorted(visit.slot.start.isoformat(timespec="minutes") for visit in session.exec(query))
+
+
+def take(engine, *slot_ids):
+    """Someone else books these times."""
+    with Session(engine) as session:
+        for slot_id in slot_ids:
+            session.get(Slot, slot_id).status = "busy"
+        session.commit()
+
+
+# Four short steps (AC1, AC4)
+
+def test_a_booking_follows_the_design(caller, engine, no_model):
+    assert (caller.step, caller.line, caller.step_number) == ("need", "Hello, I'm Asha. What do you need today?", None)
+    assert list(caller.buttons) == ["Book a visit", "Change or cancel a visit", "Ask a question"]
+    assert (caller.can_go_back, caller.can_type) == (False, True)
+
+    assert caller.do("Book a visit") == "id"
+    assert (caller.step_number, caller.line, caller.can_type) == (1, "First, who is the visit for?", False)
+    assert caller.do(MAYA) == "clinic"
+    assert (caller.step_number, caller.line) == (2, "Which clinic do you need?")
+    assert caller.do("Primary care") == "time"
+    assert (caller.step_number, caller.line) == (3, "Which time suits you?")
+    assert caller.help == "Dr. Lena Ortiz has these times open. Each visit is one hour."
+    assert [(day["label"], [slot["label"] for slot in day["slots"]]) for day in caller.days] == [
+        ("Tuesday 5 January", ["10:00 AM", "2:30 PM"]), ("Thursday 7 January", ["9:00 AM"]),
+    ]
+    assert [choice["label"] for choice in caller.choices] == ["See later times", "None of these work"]
+    assert caller.do(TUESDAY) == "confirm"
+    assert (caller.step_number, caller.line) == (4, f"{TUESDAY}. Shall I book it?")
+    assert caller.help == "Dr. Lena Ortiz, primary care. Nothing is booked until you say yes."
+
+    assert visits(engine) == ["2027-01-04T15:00"]
+    assert caller.do("Yes, book it") == "done"
+    assert visits(engine) == ["2027-01-04T15:00", "2027-01-05T10:00"]
+    assert (caller.step_number, caller.line, caller.help) == (None, f"See you {TUESDAY}", "With Dr. Lena Ortiz.")
+    assert (caller.done, caller.can_go_back) == ("You're booked", False)
+    assert caller.do("I need something else") == "need"
+    assert (caller.line, caller.ended) == ("What else do you need?", False)
+
+
+def test_orthopedics_also_asks_where_the_problem_is(caller, no_model):
+    assert caller.do(*CLINIC, "Orthopedics") == "clinic"
+    assert (caller.step_number, caller.line) == (2, "Where is the problem?")
+    assert caller.do("Knee") == "time"
+    assert caller.help.startswith("Dr. Samuel Hale")
+
+
+def test_the_page_names_the_steps_as_the_server_counts_them():
+    script = (UI_DIR / "talk.js").read_text(encoding="utf-8")
+    assert '["", "who you are", "which clinic", "pick a time", "check and book"]' in script
+
+
+# Who the visit is for (AC2)
+
+@pytest.mark.parametrize("entry, error", [
+    ("Maya, 14 March 1988", "Please enter your first and last name."),
+    ("Maya Fernandes, soon", "Please enter your date of birth, for example 14 March 1988."),
+    ("Maya, soon", "Please enter your full name and your date of birth."),
+    ("Maya Fernandes, 15 March 1988", "I couldn't find a match. Please check your name and date of birth."),
+])
+def test_an_unusable_entry_is_explained_once_then_staff_help(caller, no_model, entry, error):
+    caller.do("Book a visit")
+    assert caller.do(entry) == "id"
+    assert (caller.error, caller.line) == (error, "First, who is the visit for?")
+    assert caller.do(entry) == "staff"
+    assert "I couldn't confirm who you are" in caller.help
+    assert (caller.ended, caller.can_go_back) == (True, False)
+
+
+def test_a_second_entry_can_be_right(caller):
+    assert caller.do("Book a visit", "Maya", MAYA) == "clinic"
+    assert caller.error is None
+
+
+@pytest.mark.parametrize("retry", [["Book a visit"], ["Change or cancel a visit"]])
+def test_going_back_gives_no_extra_tries_at_an_identity(caller, retry):
+    caller.do("Book a visit", "Maya Fernandes, 15 March 1988")
+    assert caller.back() == "need"
+    caller.do(*retry)
+    assert caller.do("Maya Fernandes, 16 March 1988") == "staff"
+
+
+# Open times (AC3, AC7)
+
+def test_later_times_then_the_other_doctor_then_staff(caller, no_model):
+    caller.do(*TIMES, "See later times")
+    assert [day["label"] for day in caller.days] == ["Tuesday 12 January", "Thursday 14 January"]
+    assert caller.has_later and "See another doctor's times" in caller.buttons
+    caller.do("See another doctor's times")
+    assert caller.help.startswith("Dr. Priya Raman has these times open.")
+    assert [day["label"] for day in caller.days] == ["Tuesday 5 January", "Wednesday 6 January"]
+    caller.do("See later times")
+    assert (caller.has_later, [choice["label"] for choice in caller.choices]) == (False, ["None of these work"])
+    assert caller.do("None of these work") == "staff"
+    assert caller.state.handoff_reason == "no_suitable_time"
+
+
+def test_taken_times_are_never_sent(caller, engine):
+    take(engine, next(slot.id for slot in search(engine, "2027-01-05T14:30")))
+    caller.do(*TIMES)
+    assert list(caller.buttons)[:2] == [TUESDAY, "Thursday 7 January at 9:00 AM"]
+
+
+def search(engine, start):
+    with Session(engine) as session:
+        return [slot for slot in session.exec(select(Slot)) if slot.start.isoformat(timespec="minutes") == start and slot.practitioner_id == 1]
+
+
+def test_a_time_just_taken_is_explained_and_the_others_shown(caller, engine):
+    caller.do(*CONFIRM)
+    take(engine, caller.state.chosen_slot.id)
+    assert caller.do("Yes, book it") == "time"
+    assert caller.error == "Sorry, someone just took that time."
+    assert list(caller.buttons)[:2] == ["Tuesday 5 January at 2:30 PM", "Thursday 7 January at 9:00 AM"]
+    assert visits(engine) == ["2027-01-04T15:00"]
+
+
+def test_when_a_doctors_last_time_goes_the_other_doctor_is_offered(caller, engine):
+    caller.do(*CONFIRM)
+    with Session(engine) as session:
+        ids = [slot.id for slot in session.exec(select(Slot)) if slot.practitioner_id == 1 and slot.status == "free"]
+    take(engine, *ids)
+    assert caller.do("Yes, book it") == "time"
+    assert (caller.error, caller.help.split(" has")[0]) == ("Sorry, someone just took that time.", "Dr. Priya Raman")
+
+
+# Back (AC5)
+
+def test_back_goes_through_every_step_and_keeps_earlier_answers(caller, engine, no_model):
+    caller.do(*CONFIRM)
+    steps = []
+    while caller.can_go_back:
+        steps.append(caller.back())
+    assert steps == ["time", "clinic", "id", "need"]
+    assert caller.do("Book a visit", MAYA, "Orthopedics", "Knee") == "time"
+    assert caller.back() == "clinic" and caller.line == "Where is the problem?"
+    assert caller.back() == "clinic" and caller.line == "Which clinic do you need?"
+    assert caller.do("Primary care", TUESDAY, "Yes, book it") == "done"  # still knows who they are
+    assert visits(engine) == ["2027-01-04T15:00", "2027-01-05T10:00"]
+
+
+def test_back_from_later_times_shows_the_first_ones(caller):
+    caller.do(*TIMES)
+    first = caller.days
+    caller.do("See later times")
+    assert caller.back() == "time"
+    assert caller.days == first
+
+
+def test_back_forgets_what_was_wrong_with_the_last_answer(caller):
+    caller.do(*TIMES, "Friday")
+    assert caller.error
+    caller.do("See later times")
+    assert (caller.back(), caller.error) == ("time", None)
+    caller.do("Friday")
+    assert caller.error == "Sorry, that time isn't open."
+
+
+def test_asking_the_same_thing_again_is_not_a_step(caller):
+    caller.do("Book a visit", "Maya")
+    assert caller.back() == "need"
+
+
+def test_back_cannot_undo_a_booking_or_leave_a_finished_call(caller, engine):
+    caller.do(*BOOKED)
+    assert (caller.can_go_back, caller.back()) == (False, "done")
+    assert len(visits(engine)) == 2
+    caller.do("I need something else", "Talk to a person")
+    assert (caller.can_go_back, caller.back()) == (False, "staff")
+
+
+def test_everything_said_is_kept_when_going_back(caller):
+    caller.do(*TIMES)
+    before = [message.text for message in caller.state.messages]
+    caller.back()
+    after = [message.text for message in caller.state.messages]
+    assert after[: len(before)] == before and after[len(before)] == "Back"
+
+
+# Buttons and typing (AC6)
+
+STEPS = [
+    [], ["Ask a question"], ["Ask a question", "Where do I park?"], ["Book a visit"], CLINIC, [*CLINIC, "Orthopedics"],
+    TIMES, [*TIMES, "See later times"], CONFIRM, BOOKED, [*BOOKED, "I need something else"],
+    [*BOOKED, "I need something else", "Change or cancel a visit"], ["Change or cancel a visit", MAYA],
+    ["Change or cancel a visit", MAYA, "Move it"], ["Change or cancel a visit", MAYA, "Move it", TUESDAY],
+    ["Change or cancel a visit", MAYA, "Cancel it"], ["Change or cancel a visit", MAYA, "Cancel it", "Yes, cancel it"],
+    ["Change or cancel a visit", LISA],
+]
+
+
+@pytest.fixture
+def fresh_clinic(epic, client_for, monkeypatch):
+    """Return a function that gives the agent a clinic nobody has changed."""
+    def make():
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        seed(engine, TODAY)
+        connection = client_for(engine)
+        monkeypatch.setattr("agent.tools.get_client", lambda: connection)
+
+    return make
+
+
+@pytest.mark.parametrize("before", STEPS)
+def test_every_button_can_also_be_typed_without_the_model(fresh_clinic, no_model, monkeypatch, before):
+    monkeypatch.setattr(faq, "search_faq", lambda question: f"Answer to: {question}")
+
+    def reach():
+        fresh_clinic()
+        caller = Caller()
+        caller.do(*before)
+        return caller
+
+    start = reach()
+    for label, choice in {**start.buttons, "Talk to a person": "person"}.items():
+        pressed = reach()
+        pressed.send(choice=choice)
+        typed = reach()
+        typed.type(label)
+        assert pressed.error is None, label
+        assert pressed.turn > start.turn, label
+        assert {**pressed.last, "call_id": None} == {**typed.last, "call_id": None}, label
+
+
+def test_patients_can_type_the_whole_booking(caller, engine):
+    caller.type("Book a visit", MAYA, "primary care please", "Tuesday at 10", "yes")
+    assert (caller.step, len(visits(engine))) == ("done", 2)
+
+
+@pytest.mark.parametrize("before, text, error", [
+    (TIMES, "Friday", "Sorry, that time isn't open."),
+    (TIMES, "Tuesday", "More than one time fits. Please pick one."),
+    (CONFIRM, "purple", NOT_CAUGHT),
+])
+def test_an_answer_that_does_not_fit_is_explained(caller, before, text, error):
+    caller.do(*before)
+    step = caller.step
+    assert (caller.type(text), caller.error) == (step, error)
+
+
+def test_an_unclear_need_is_asked_again(caller, monkeypatch):
+    monkeypatch.setattr(intent, "ask_json", lambda messages, answer: answer(emergency=False, requests=[]))
+    assert (caller.type("purple"), caller.error, caller.can_go_back) == ("need", NOT_CAUGHT, False)
+    caller.do("Ask a question")
+    assert caller.error is None
+
+
+# Questions, changes and staff keep working
+
+def test_a_question_is_answered(caller, no_model):
+    assert caller.do("Ask a question") == "ask"
+    assert list(caller.buttons) == ["Where do I park?", "When are you open?", "What should I bring?", "Do you take my insurance?"]
+    assert caller.do("Where do I park?") == "answer"
+    assert caller.line == "Parking is free in the garage next to the main entrance."
+    assert caller.help == "Did that answer your question?"
+    assert caller.do("Yes, thanks") == "need"
+    assert caller.do("Ask a question", "Where do I park?", "No, talk to a person") == "staff"
+
+
+def test_an_answer_is_not_lost_when_a_booking_follows(caller, monkeypatch):
+    requests = [{"intent": "faq", "text": "where do I park"}, {"intent": "new_appointment", "text": "book a visit"}]
+    monkeypatch.setattr(intent, "ask_json", lambda messages, answer: answer.model_validate({"emergency": False, "requests": requests}))
+    assert caller.type("where do I park, and I need a check-up") == "id"
+    assert caller.help.startswith("Parking is free")
+
+
+def test_a_booking_comes_before_the_answer_to_a_waiting_question(caller, monkeypatch):
+    requests = [{"intent": "new_appointment", "text": "book a visit"}, {"intent": "faq", "text": "where do I park"}]
+    monkeypatch.setattr(intent, "ask_json", lambda messages, answer: answer.model_validate({"emergency": False, "requests": requests}))
+    caller.type("I need a check-up, and where do I park")
+    assert caller.do(MAYA, "Primary care", TUESDAY, "Yes, book it") == "done"
+    assert caller.help.startswith("With Dr. Lena Ortiz. Parking is free")
+
+
+def test_moving_a_visit(caller, engine, no_model):
+    assert caller.do("Change or cancel a visit", MAYA) == "manage"
+    assert (caller.line, caller.help) == ("Is this the visit you want to change?", "Monday 4 January at 3:00 PM with Dr. Lena Ortiz.")
+    assert caller.do("Move it", TUESDAY) == "confirm"
+    assert caller.line == f"{TUESDAY}. Move your visit here?"
+    assert "Nothing is moved until you say yes." in caller.help
+    assert (caller.do("Yes, move it"), caller.done) == ("done", "Your visit is moved")
+    assert visits(engine) == ["2027-01-05T10:00"]
+
+
+def test_cancelling_a_visit(caller, engine, no_model):
+    assert caller.do("Change or cancel a visit", MAYA, "Cancel it") == "cancel"
+    assert caller.line == "Cancel your visit on Monday 4 January at 3:00 PM?"
+    assert visits(engine) == ["2027-01-04T15:00"]
+    assert (caller.do("Yes, cancel it"), caller.done, visits(engine)) == ("gone", "Cancelled", [])
+    assert caller.do("That's all, thanks") == "need"
+    assert (caller.line, caller.ended, caller.choices) == ("Thanks for calling. Take care.", True, [])
+
+
+def test_keeping_a_visit(caller, engine):
+    assert caller.do("Change or cancel a visit", MAYA, "Keep it as it is") == "need"
+    assert caller.help == "Okay, your visit stays as it is."
+    assert visits(engine) == ["2027-01-04T15:00"]
+
+
+def test_choosing_between_visits(caller):
+    caller.do(*BOOKED, "I need something else", "Change or cancel a visit")
+    assert (caller.step, caller.line) == ("manage", "Which visit do you want to change?")
+    assert list(caller.buttons) == ["Monday 4 January at 3:00 PM", TUESDAY]
+    caller.do(TUESDAY)
+    assert caller.help == f"{TUESDAY} with Dr. Lena Ortiz."
+
+
+def test_no_visits_offers_a_booking_without_asking_who_again(caller, no_model):
+    assert caller.do("Change or cancel a visit", LISA) == "manage"
+    assert caller.line == "You have no upcoming visits"
+    assert caller.do("Book a visit") == "clinic"
+
+
+def test_staff_messages(caller):
+    caller.send(choice="person")
+    assert caller.line == "I'm connecting you to the front desk"
+    assert caller.help == "Please stay here. They will see what you've told me and check who you are."
+    other = Caller()
+    other.do(*CLINIC, "Something else")
+    assert other.line == "I'm connecting you to the specialist referrals team"
+
+
+@pytest.mark.parametrize("before", [[], ["Book a visit"], TIMES, CONFIRM, BOOKED, ["Ask a question"]])
+def test_an_emergency_stops_the_call_at_any_step(caller, no_model, before):
+    caller.do(*before)
+    assert caller.type("Actually, I have chest pain") == "sos"
+    assert caller.line == "Call your local emergency number now"
+    assert (caller.ended, caller.can_type, caller.choices, caller.days) == (True, False, [], [])
+
+
+# When something goes wrong
+
+def test_an_outage_goes_to_staff(caller, monkeypatch):
+    caller.do("Book a visit")
+
+    def fail():
+        raise tools.EHRError("GET /Patient: 503", 503)
+
+    monkeypatch.setattr(tools, "get_client", fail)
+    assert caller.do(MAYA) == "staff"
+    assert "our booking system isn't answering" in caller.help
+
+
+@pytest.mark.parametrize("before, text", [([], "I need a check-up"), (TIMES, "whichever has less traffic")])
+def test_a_message_no_model_can_read_leaves_the_step_as_it_was(caller, no_model, before, text):
+    caller.do(*before)
+    shown = caller.last
+    caller.type(text)
+    assert caller.last == {**shown, "error": CANT_READ}
+
+
+def test_an_answer_sent_twice_counts_once(caller, engine):
+    caller.do(*CONFIRM)
+    yes = {"call_id": caller.call_id, "turn": caller.turn, "choice": "yes"}
+    first, second = caller.post(**yes), caller.post(**yes)
+    assert first == second and first["step"] == "done"
+    assert len(visits(engine)) == 2
+
+
+def test_a_choice_that_is_not_on_offer_changes_nothing(caller):
+    shown = caller.last
+    for choice in ("yes", "slot-1", "nonsense"):
+        caller.send(choice=choice)
+        assert caller.last == shown
+
+
+def test_a_forgotten_call_starts_again(epic):
+    for path, body in (("/api/talk", {"text": "yes"}), ("/api/talk/back", {})):
+        reply = client.post(path, json={"call_id": "c_gone", **body}).json()
+        assert (reply["step"], reply["error"]) == ("need", LOST)
+        assert reply["call_id"] != "c_gone"
+
+
+def test_calls_share_nothing(caller):
+    caller.do(*TIMES)
+    assert (Caller().step, caller.step) == ("need", "time")
+
+
+@pytest.mark.parametrize("body", [{"text": ""}, {"text": "a" * 1001}, {"choice": ""}, {"call_id": ""}])
+def test_unusable_requests_are_refused(body):
+    assert client.post("/api/talk", json=body).status_code == 422
+
+
+def test_the_reply_never_repeats_who_the_patient_is(caller):
+    for text in BOOKED:
+        caller.do(text)
+        assert "1988" not in str(caller.last) and "Fernandes" not in str(caller.last)
+
+
+# The home page's choices (A-2)
+
+@pytest.mark.parametrize("need, step", [
+    ("book", "id"), ("change", "id"), ("question", "ask"), ("person", "staff"), ("nonsense", "need"),
+])
+def test_each_home_choice_opens_on_its_step(epic, no_model, need, step):
+    caller = Caller(choice=need)
+    assert caller.step == step
+    assert caller.can_go_back == (step in ("id", "ask"))
+
+
+def test_the_old_chat_address_is_gone():
+    assert client.post("/chat", json={"call_id": "abc", "text": "hi"}).status_code in (404, 405)
+    assert not re.search(r"/chat\b", (UI_DIR / "talk.js").read_text(encoding="utf-8"))

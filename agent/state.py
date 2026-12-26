@@ -50,13 +50,6 @@ class Appointment(BaseModel):
     slot: Slot
 
 
-class DiaryPage(BaseModel):
-    """The clinician and week the diary is open at."""
-
-    clinician_id: int
-    week_start: date  # a Monday
-
-
 class ToolCall(BaseModel):
     """For the agent log. The result never includes personal details."""
 
@@ -94,10 +87,11 @@ class CallState(BaseModel):
     visit_reason: str | None = None  # in the patient's words, so never logged
     candidate_slots: list[Slot] = []  # the times on offer
     search_from: NaiveDatetime | None = None  # where the search for those began
+    more_times: Literal["later", "other_doctor"] | None = None  # what else there is, after those on offer
+    seen_clinicians: list[int] = []  # doctors whose times didn't suit
     picked_slot_id: int | None = None  # the time selected on the page this turn
     chosen_slot: Slot | None = None
     booking_key: str | None = None  # stops one "yes" from booking twice
-    diary: DiaryPage | None = None
     upcoming: list[Appointment] = []  # the visits the patient can change
     target_appointment: Appointment | None = None  # the one being changed
     booked_visit: Appointment | None = None  # the last one booked or moved in this call, to show on the page

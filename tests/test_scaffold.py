@@ -4,7 +4,6 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from agent.config import Settings
-from agent.prompts import GREETING
 from api.main import app as agent_app
 from mock_epic.main import app as epic_app
 
@@ -20,24 +19,9 @@ def test_both_servers_report_healthy():
 def test_chat_page_and_its_files_are_served():
     page = agent.get("/talk")
     assert page.status_code == 200
-    assert "<title>Asha</title>" in page.text
-    for path in ("talk.css", "talk.js", "icons/icon.svg", "icons/favicon-32.png", "icons/apple-touch-icon.png"):
+    assert "<title>Talk to Asha - Asha</title>" in page.text
+    for path in ("app.css", "talk.js", "icons/icon.svg", "icons/favicon-32.png", "icons/apple-touch-icon.png"):
         assert agent.get(f"/{path}").status_code == 200, path
-
-
-def test_reset_returns_greeting():
-    body = agent.post("/chat/reset", json={"call_id": "abc"}).json()
-    assert body["message"] == {"text": GREETING, "note": None}
-
-
-def test_chat_response_has_the_agreed_shape():
-    body = agent.post("/chat", json={"call_id": "abc", "text": "Book a visit", "slot_id": None}).json()
-    assert set(body) == {"message", "quick_replies", "diary", "visit", "state", "tool_calls"}
-    assert body["state"]["ended"] is False
-
-
-def test_chat_rejects_empty_text():
-    assert agent.post("/chat", json={"call_id": "abc", "text": ""}).status_code == 422
 
 
 def test_env_example_lists_every_setting():

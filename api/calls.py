@@ -2,16 +2,21 @@
 
 from dataclasses import dataclass, field
 from threading import Lock
+from uuid import uuid4
 
 from agent.graph import start_call, take_turn
-from agent.state import CallState
+from agent.state import CallState, Message
+from api.screens import just_said, screen
 
 MAX_CALLS = 500
+MAX_STEPS_BACK = 30
 
 
 @dataclass
 class Call:
     state: CallState
+    earlier: list[CallState] = field(default_factory=list)  # one for each step the patient can go back to
+    went_back: bool = False  # to this step, so what was wrong with the last answer no longer matters
     lock: Lock = field(default_factory=Lock)  # one message at a time
 
 
@@ -19,25 +24,57 @@ calls: dict[str, Call] = {}
 calls_lock = Lock()
 
 
-def start(call_id: str) -> CallState:
+def start() -> Call:
+    call_id = f"c_{uuid4().hex}"
     call = Call(start_call(call_id))
     with calls_lock:
-        calls.pop(call_id, None)
         while len(calls) >= MAX_CALLS:
             del calls[next(iter(calls))]
         calls[call_id] = call
-    return call.state
+    return call
 
 
-def current(call_id: str) -> CallState:
-    return calls[call_id].state
+def find(call_id: str) -> Call | None:
+    return calls.get(call_id)
 
 
-def reply(call_id: str, text: str, slot_id: int | None) -> CallState:
-    if call_id not in calls:
-        start(call_id)
-    call = calls[call_id]
-    with call.lock:
-        # If this fails, the call stays as it was, so the patient can safely try again.
-        call.state = take_turn(call.state, text, slot_id=slot_id)
-        return call.state
+def can_go_back(call: Call) -> bool:
+    return bool(call.earlier) and not call.state.ended
+
+
+def take(call: Call, text: str, slot_id: int | None) -> None:
+    """The patient's turn. If this fails, the call stays as it was, so they can safely try again."""
+    before = call.state
+    after = take_turn(before, text, slot_id=slot_id)
+    if changed_a_visit(before, after):
+        call.earlier = []  # a saved change can't be undone by going back
+    elif not same_step(before, after):
+        call.earlier = [*call.earlier, before][-MAX_STEPS_BACK:]
+    call.state, call.went_back = after, False
+
+
+def changed_a_visit(before: CallState, after: CallState) -> bool:
+    return any(not item.startswith("answered") for item in after.done[len(before.done):])
+
+
+def same_step(before: CallState, after: CallState) -> bool:
+    """Whether Asha is only asking the same thing again."""
+    first, second = screen(before), screen(after)
+    return (first.step, first.line, first.days, first.choices) == (second.step, second.line, second.days, second.choices)
+
+
+def back(call: Call) -> None:
+    if not can_go_back(call):
+        return
+    *call.earlier, before = call.earlier
+    now = call.state
+    call.state = before.model_copy(update={
+        # Everything said is kept for staff, and Asha asks the earlier question again.
+        "messages": [*now.messages, Message(role="patient", text="Back"), *just_said(before)],
+        # Going back must not give anyone more tries at guessing a date of birth.
+        "verification_attempts": max(now.verification_attempts, before.verification_attempts),
+        "done": now.done,
+        "unclear_count": 0,
+        "tool_calls": [],
+    })
+    call.went_back = True

@@ -162,12 +162,31 @@ def test_an_unclear_day_asks_which_time():
     assert said(talk(*READY, "Primary care", "Tuesday")) == prompts.WHICH_TIME
 
 
-def test_none_of_these_offers_the_next_week_then_staff():
+def test_none_of_these_offers_the_next_week_then_the_other_doctor_then_staff():
     state = talk(*READY, "Primary care", "None of these")
     assert said(state) == "Dr. Ortiz has three times open the week after. Which suits you?"
-    assert state.diary.week_start.isoformat() == "2027-01-11"
+    assert (state.candidate_slots[0].start.isoformat(), state.more_times) == ("2027-01-12T10:00:00", "other_doctor")
+    state = talk("None of these", state=state)
+    assert said(state) == "Dr. Raman has three times open. Which suits you?"
+    state = talk("None of these", state=state)
+    assert (said(state), state.more_times) == ("Dr. Raman has three times open the week after. Which suits you?", None)
     state = talk("None of these", state=state)
     assert (state.handoff_reason, state.messages[-1].note) == ("no_suitable_time", prompts.HANDOFF_NOTES["no_suitable_time"])
+
+
+def test_another_doctor_can_be_asked_for():
+    state = talk(*READY, "Orthopedics", "Knee", "is there a different doctor?")
+    assert said(state) == "Dr. Castell has three times open. Which suits you?"
+
+
+def test_no_goes_back_to_the_same_doctors_times():
+    state = talk(*READY, "Primary care", "another doctor", "Wednesday", "no")
+    assert {slot.clinician for slot in state.candidate_slots} == {"Dr. Priya Raman"}
+
+
+def test_moving_starts_with_the_doctor_they_already_have(engine):
+    state = talk(*READY, "Primary care", "another doctor", "Wednesday", "yes", "Change or cancel", "Wednesday", "Move it")
+    assert {slot.clinician for slot in state.candidate_slots} == {"Dr. Priya Raman"}
 
 
 def test_a_day_that_is_not_open_asks_again_then_staff():
@@ -241,7 +260,7 @@ def test_a_time_someone_else_took_is_replaced(engine):
     state = talk("Yes", state=state)
     assert said(state) == prompts.TIME_TAKEN
     assert [slot.start.day for slot in state.candidate_slots] == [5, 7]
-    assert [call.result for call in state.tool_calls] == ["Time already taken", "5 open times"]
+    assert [call.result for call in state.tool_calls] == ["Time already taken", "11 open times"]
     assert len(visits(engine)) == 1
     talk("Thursday", "Yes", state=state)
     assert visits(engine)[-1] == "2027-01-07T09:00"

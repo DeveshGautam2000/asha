@@ -32,6 +32,15 @@ def spoken(when: datetime) -> str:
     return f"{when:%a} {when.day} {when:%b} at {clock(when)} {when:%p}"
 
 
+def full_day(when: datetime) -> str:
+    return f"{when:%A} {when.day} {when:%B}"
+
+
+def full(when: datetime) -> str:
+    """For the Talk screen, where there is room for whole words."""
+    return f"{full_day(when)} at {clock(when)} {when:%p}"
+
+
 def named_times(text: str, times: list[datetime]) -> list[int] | None:
     """Return the positions of the times the text could mean, or None if it doesn't clearly name one."""
     text = " ".join(text.lower().replace("\u2019", "'").split())

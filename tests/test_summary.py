@@ -42,7 +42,7 @@ def talk(*turns):
     (["Book a visit", "Maya", "I don't remember"], f"Caller not verified after 2 tries. Wanted to book a visit. {NOTHING}"),
     (["Book a visit", MAYA, "Something else"],
      f"Verified patient, record 1. Wants a specialty Asha can't book, sent to the specialist referrals team. {NOTHING}"),
-    (["Book a visit", MAYA, "Primary care", "None of these", "None of these"],
+    (["Book a visit", MAYA, "Primary care", "None of these work"],
      f"Verified patient, record 1. Wants to book a primary care visit, but none of the open times suited. {NOTHING}"),
     (["purple", "still purple"], f'Caller not verified. Asha couldn\'t understand what they need: "still purple". {NOTHING}'),
     (["I have chest pain!"],

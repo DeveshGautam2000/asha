@@ -75,7 +75,8 @@ def find_patient(
 
 @router.get("/Slot", response_model=list[SlotRead])
 def search_slots(
-    specialty: Specialty, start: NaiveDatetime, end: date, session: DbSession, status: SlotStatus = "free"
+    specialty: Specialty, start: NaiveDatetime, end: date, session: DbSession, status: SlotStatus = "free",
+    limit: Annotated[int, Query(ge=1, le=200)] = MAX_SLOTS,
 ) -> list[Slot]:
     """Return the first times from `start` (a date, or a date and time) to the end of the day `end`."""
     query = (
@@ -88,7 +89,7 @@ def search_slots(
             Slot.start < datetime.combine(end + timedelta(days=1), time()),
         )
         .order_by(Slot.start)
-        .limit(MAX_SLOTS)
+        .limit(limit)
     )
     return list(session.exec(query))
 

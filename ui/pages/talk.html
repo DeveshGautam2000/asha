@@ -1,0 +1,45 @@
+<div class="talk">
+  <div class="talk-main">
+    <div class="talk-top">
+      <button class="btn btn-secondary btn-small btn-quiet" id="back" type="button" hidden>Back</button>
+      <div class="steps" id="steps" hidden>
+        <b id="step-name"></b>
+        <div class="step-bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+    <div class="step" id="step" tabindex="-1">
+      <div aria-live="polite">
+        <p class="finished" id="done" hidden>
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13"/><path d="M7 13.5l4 4 8-9"/></svg>
+          <span></span>
+        </p>
+        <h1 id="line">One moment.</h1>
+        <p class="help" id="help" hidden></p>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <div id="answers"></div>
+      <form class="who" id="who" novalidate hidden>
+        <label for="name">Full name</label>
+        <input id="name" autocomplete="off" aria-describedby="error">
+        <label for="birthdate">Date of birth</label>
+        <p id="birthdate-hint">For example, 14 March 1988</p>
+        <input id="birthdate" autocomplete="off" aria-describedby="birthdate-hint error">
+        <button class="btn btn-primary">Continue</button>
+      </form>
+    </div>
+    <p class="wait" id="wait" role="status"></p>
+    <form class="own-words" id="own-words" hidden>
+      <label for="message">Or tell Asha in your own words</label>
+      <div>
+        <input id="message" autocomplete="off" maxlength="1000">
+        <button class="btn btn-dark">Send</button>
+      </div>
+    </form>
+    <noscript><p class="help">This page needs JavaScript. You can call the front desk on 555-0142 instead.</p></noscript>
+  </div>
+  <aside class="talk-side" aria-label="About Asha">
+    <p><b>Rather call us?</b><br>555-0142, Monday to Friday, 8 AM to 5 PM</p>
+    <p class="small-print">Asha is automated, and these patients are made up. In an emergency, call your local emergency number.</p>
+  </aside>
+</div>
+<script src="/talk.js" defer></script>

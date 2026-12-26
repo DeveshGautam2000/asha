@@ -232,3 +232,10 @@ Where this section and the rest of the spec disagree, this section wins.
 - **Tests page:** "Run them again" uses the prepared AI replies. Using the real model is a separate choice.
 - **B-4** already works in version 1. Keep it working.
 - **Playwright** needs a large browser download, so ask before adding it.
+- **Two doctors, in order:** the first doctor's times come first, week by week, then "See another doctor's times".
+  A patient moving a visit starts with the doctor they already have.
+- **`/api/talk`** also takes `turn`, so an answer sent twice counts once, and also returns `turn`, `done`, `error` and
+  `can_type`. Each choice is `{id, label, hint}`. `visit` comes with A-4. The two identity boxes are sent as one `text`.
+- **Back** isn't offered once a visit is booked, moved or cancelled, or the call has ended. It never gives more tries at
+  an identity check.
+- **Version 1's `/chat`** and its page are gone. `/api/talk` replaces them.

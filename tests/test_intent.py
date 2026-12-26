@@ -7,7 +7,7 @@ from agent.nodes.intent import BUTTONS, FoundRequests, next_request
 from agent.prompts import CLARIFY_NEED, EMERGENCY, EMERGENCY_NOTE, GREETING
 from agent.safety import is_emergency
 from agent.state import Message, Request
-from api.view import CHOICES
+from api.screens import CHOICES
 
 
 @pytest.fixture
@@ -66,8 +66,8 @@ def test_buttons_do_not_use_the_model(model, call, text, expected):
 
 
 def test_every_button_that_makes_a_request_is_known():
-    labels = {label.lower() for step in ("need", "question", "anything_else") for label in CHOICES[step]}
-    assert labels - {"no, that's all"} == set(BUTTONS)  # US-2.5 handles "No, that's all"
+    labels = {choice.label.lower() for step in ("need", "question", "gone", "answer") for choice in CHOICES[step]}
+    assert labels - {"ask a question", "that's all, thanks", "yes, thanks"} <= set(BUTTONS)
 
 
 # Unclear messages

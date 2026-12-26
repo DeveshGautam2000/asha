@@ -43,8 +43,8 @@ class PractitionerRead(SQLModel):
 
 class Practitioner(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    name: str
-    specialty: str = Field(unique=True)  # one clinician per specialty
+    name: str = Field(unique=True)
+    specialty: str
 
 
 class Block(SQLModel):

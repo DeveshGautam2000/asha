@@ -82,10 +82,6 @@ NOT_VERIFIED_NOTE = "They will see what you've told me and check who you are."
 EMERGENCY = "Call your local emergency number now."
 EMERGENCY_NOTE = "This may be an emergency. I have stopped the booking and sent this to staff."
 
-# For the chat page, when no model answers. The buttons still work without one.
-CANT_READ = "Sorry, I can't read that right now. Please pick a button below."
-CANT_READ_NOTE = "In an emergency, call your local emergency number."
-
 # Instructions for the model, never shown to the patient.
 EMERGENCY_RULE = """\
 Set "emergency" to true if anyone may be in danger now: a possibly life-threatening symptom or injury, a baby or \

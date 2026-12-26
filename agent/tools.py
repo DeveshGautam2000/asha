@@ -99,6 +99,7 @@ class SlotQuery(BaseModel):
     specialty: Specialty
     start: datetime
     end: date
+    limit: int = 200  # enough for every doctor of the specialty
 
 
 class BookingQuery(BaseModel):

@@ -1,9 +1,10 @@
 from datetime import date, datetime, timedelta
 
 import pytest
-from sqlmodel import Session, select
+from sqlalchemy import text
+from sqlmodel import Session, create_engine, select
 
-from mock_epic.models import Slot
+from mock_epic.models import Practitioner, Slot
 from mock_epic.seed import seed
 
 WEEK = {"start": "2027-01-04", "end": "2027-01-08"}
@@ -21,9 +22,9 @@ def all_slots(engine):
 
 # Seed data
 
-def test_seed_covers_14_days_of_weekdays_for_both_clinicians(engine):
+def test_seed_covers_14_days_of_weekdays_for_every_doctor(engine):
     weekdays = [date(2027, 1, day) for day in (4, 5, 6, 7, 8, 11, 12, 13, 14, 15)]
-    for practitioner_id in (1, 2):
+    for practitioner_id in (1, 2, 3, 4):
         days = {slot.start.date() for slot in all_slots(engine) if slot.practitioner_id == practitioner_id}
         assert sorted(days) == weekdays
 
@@ -65,30 +66,37 @@ def test_seeding_again_adds_only_the_missing_days(engine):
 # GET /Slot
 
 @pytest.mark.parametrize("specialty, clinician, expected", [
+    ("primary_care", "Dr. Priya Raman", ["2027-01-05T09:30:00", "2027-01-05T15:00:00", "2027-01-06T11:00:00"]),
+    ("orthopedics", "Dr. Owen Castell", ["2027-01-04T09:00:00", "2027-01-05T08:00:00", "2027-01-05T16:00:00"]),
     ("primary_care", "Dr. Lena Ortiz", ["2027-01-05T10:00:00", "2027-01-05T14:30:00", "2027-01-07T09:00:00"]),
     ("orthopedics", "Dr. Samuel Hale", ["2027-01-06T11:00:00", "2027-01-07T15:30:00", "2027-01-08T13:30:00"]),
 ])
 def test_search_finds_free_times_for_the_specialty(client, specialty, clinician, expected):
-    response = client.get("/Slot", params={"specialty": specialty, **WEEK, "status": "free"})
-    assert starts(response) == expected
-    for slot in response.json():
+    response = client.get("/Slot", params={"specialty": specialty, **WEEK, "status": "free", "limit": 50})
+    found = starts(response)
+    assert found == sorted(found) and len(found) == 6
+    slots = [slot for slot in response.json() if slot["practitioner"]["name"] == clinician]
+    assert [slot["start"] for slot in slots] == expected
+    for slot in slots:
         assert slot["status"] == "free"
         assert slot["minutes"] == 60
-        assert slot["practitioner"]["name"] == clinician
 
 
-def test_search_returns_the_first_five_of_six(client):
+def test_search_returns_the_first_five_unless_asked_for_more(client):
     found = starts(client.get("/Slot", params={"specialty": "primary_care", "start": "2027-01-04", "end": "2027-01-17"}))
     assert len(found) == 5
     assert found == sorted(found)
-    assert found[-1] == "2027-01-12T14:30:00"
+    assert found[-1] == "2027-01-06T11:00:00"
+    everything = {"specialty": "primary_care", "start": "2027-01-04", "end": "2027-01-17", "limit": 200}
+    assert len(starts(client.get("/Slot", params=everything))) == 12
+    assert client.get("/Slot", params={**everything, "limit": 0}).status_code == 422
 
 
 @pytest.mark.parametrize("start, end, expected", [
-    ("2027-01-05", "2027-01-05", ["2027-01-05T10:00:00", "2027-01-05T14:30:00"]),  # both days count
-    ("2027-01-05T10:00", "2027-01-05", ["2027-01-05T10:00:00", "2027-01-05T14:30:00"]),
-    ("2027-01-05T10:01", "2027-01-05", ["2027-01-05T14:30:00"]),
-    ("2027-01-06", "2027-01-06", []),
+    ("2027-01-07", "2027-01-07", ["2027-01-07T09:00:00"]),  # both days count
+    ("2027-01-05T14:30", "2027-01-05", ["2027-01-05T14:30:00", "2027-01-05T15:00:00"]),
+    ("2027-01-05T14:31", "2027-01-05", ["2027-01-05T15:00:00"]),
+    ("2027-01-08", "2027-01-08", []),
     ("2027-03-01", "2027-03-31", []),
 ])
 def test_search_respects_the_date_range(client, start, end, expected):
@@ -132,3 +140,25 @@ def test_week_edge_cases(client):
     assert client.get("/Practitioner/1/week", params={"start": "2027-03-01"}).json()["blocks"] == []
     assert client.get("/Practitioner/99/week", params={"start": "2027-01-04"}).status_code == 404
     assert client.get("/Practitioner/1/week").status_code == 422
+
+
+# Databases made by version 1
+
+def test_an_old_database_gets_the_new_doctors_and_keeps_everything(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with engine.begin() as connection:
+        connection.execute(text(
+            "CREATE TABLE practitioner (id INTEGER NOT NULL, name VARCHAR NOT NULL, specialty VARCHAR NOT NULL, "
+            "PRIMARY KEY (id), UNIQUE (specialty))"
+        ))
+        connection.execute(text(
+            "INSERT INTO practitioner VALUES (1, 'Dr. Lena Ortiz', 'primary_care'), (2, 'Dr. Samuel Hale', 'orthopedics')"
+        ))
+    for _ in range(2):  # safe to run at every start
+        seed(engine, date(2027, 1, 4))
+        with Session(engine) as session:
+            doctors = session.exec(select(Practitioner).order_by(Practitioner.id)).all()
+            assert [(doctor.id, doctor.name) for doctor in doctors] == [
+                (1, "Dr. Lena Ortiz"), (2, "Dr. Samuel Hale"), (3, "Dr. Priya Raman"), (4, "Dr. Owen Castell"),
+            ]
+    engine.dispose()

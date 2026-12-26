@@ -4,7 +4,6 @@ import pytest
 from agent import tools
 from agent.graph import start_call, take_turn
 from agent.prompts import HANDOFF_NOTES, UNCONFIRMED_NOTE
-from api import view
 
 MAYA = "Maya Fernandes, 14 March 1988"
 BOOK = ["Book a visit", MAYA, "Primary care", "Tue 10:00"]
@@ -155,12 +154,3 @@ def test_a_confirmed_booking_stands_if_the_system_then_stops(flaky):
     after = take_turn(state, "Yes")
     assert after.messages[-2].text == "See you Tue 5 Jan at 10:00 AM."
     assert (after.handoff_reason, after.asked_anything_else) == (None, True)
-
-
-def test_the_page_does_not_wait_for_a_diary_during_an_outage(flaky):
-    state = talk(*BOOK)
-    flaky.problems = [503] * 9
-    after = take_turn(state, "Yes")
-    flaky.sent = []
-    assert view.show(after).diary is None
-    assert flaky.sent == []

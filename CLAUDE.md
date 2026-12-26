@@ -6,7 +6,7 @@ with its section 11 (agreed changes). `SPEC.md` (version 1, already built) still
 
 ## Commands
 - `uv sync`: install everything
-- `uv run asha-dev`: start mock Epic (8001) and the agent API with the chat page (http://localhost:8000)
+- `uv run asha-dev`: start mock Epic (8001) and the agent API with the app's pages (http://localhost:8000)
 - `uv run pytest`: run the tests
 - `uv run python evals/run_evals.py --offline`: check whole conversations; without `--offline` it uses the real model
 

@@ -69,4 +69,6 @@ def find_name(text: str) -> str | None:
 
 def read_details(text: str, today: date) -> tuple[str | None, date | None]:
     birthdate, rest = find_birthdate(text, today)
+    if birthdate is None:  # so in "Maya, soon" the second part isn't taken for a surname
+        return next((name for part in text.split(",") if (name := find_name(part))), None), None
     return find_name(rest), birthdate

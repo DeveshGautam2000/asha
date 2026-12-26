@@ -16,7 +16,7 @@ from agent.llm import LLMError, about_last_message, ask_json
 from agent.nodes.identity import WANTS_A_PERSON
 from agent.nodes.outage import system_failed
 from agent.nodes.wrap_up import is_only_yes, plain
-from agent.state import Appointment, CallState, DiaryPage, Message, Slot, Specialty
+from agent.state import Appointment, CallState, Message, Slot, Specialty
 from agent.teams import OTHER_SPECIALTY
 from agent.times import named_times, spoken
 from agent.tools import (
@@ -58,8 +58,11 @@ STOP = re.compile(
 CANCEL = re.compile(r"\bcancel\w*\b")
 NONE_FIT = re.compile(
     r"\b(?:none|neither|any other|other times?|another (?:day|time|week)|different (?:day|time|week)|next week"
+    r"|later (?:days?|times?|weeks?)"
     r"|(?:the )?week after)\b"
 )
+NOTHING_FITS = "none of these work"  # the button for giving up on times
+OTHER_DOCTOR = re.compile(r"\b(?:another|other|different) doctor(?:'?s)?\b")
 ONLY_NO = re.compile(r"(?:no|nope|nah)(?: thanks| thank you| sorry)?")
 SAYS_NO = re.compile(r"(?:no|nope|nah|wait|not that|don't|dont)\b")
 CONFIRMED = re.compile(
@@ -193,35 +196,59 @@ def hear_visit_reason(state: CallState) -> dict:
 
 # ---------- Times ----------
 
-def offer_times(state: CallState, specialty: Specialty, start: datetime, after: bool = False, gone: bool = False) -> dict:
-    """Offer up to three times, all in the first week that has any from `start`.
+def offer_times(
+    state: CallState, specialty: Specialty, start: datetime, doctor: int | None = None, seen: list[int] | None = None,
+    after: bool = False, gone: bool = False,
+) -> dict:
+    """Offer up to three times with one doctor, all in the first week that has any from `start`.
 
-    `after` is for a patient who turned down the last offer; `gone` for one whose time was just taken.
+    `doctor` is the one to look at first, and `seen` those whose times didn't suit. Once a doctor has no more times,
+    the next one's are offered. `after` is for a patient who turned down the last offer; `gone` for one whose time was
+    just taken.
     """
-    update = {"specialty": specialty, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0}
-    end = start.date() + timedelta(days=DAYS_TO_SEARCH)
+    seen = seen or []
+    update = {"specialty": specialty, "candidate_slots": [], "chosen_slot": None, "more_times": None, "unclear_count": 0}
+    now = get_settings().now()
     try:
-        slots = search_slots(SlotQuery(specialty=specialty, start=start, end=end))
+        found = search_slots(SlotQuery(specialty=specialty, start=now, end=now.date() + timedelta(days=DAYS_TO_SEARCH)))
     except EHRError as error:
         return {**update, **system_failed(error)}  # keeps the specialty, for staff
-    if not slots:
-        return {**update, "awaiting": None, "handoff_reason": "no_suitable_time"}
+    by_doctor: dict[int, list[Slot]] = {}
+    for slot in found:
+        by_doctor.setdefault(slot.clinician_id, []).append(slot)
 
-    first = slots[0]
-    monday = monday_of(first.start)
+    slots = [slot for slot in by_doctor.get(doctor, []) if slot.start >= start]
+    others = [other for other in sorted(by_doctor) if other != doctor and other not in seen]
+    same_doctor = bool(slots)
+    if not slots:
+        if not others:
+            return {**update, "awaiting": None, "handoff_reason": "no_suitable_time"}
+        if doctor is not None:
+            seen = [*seen, doctor]
+        doctor, *others = others
+        slots, start = by_doctor[doctor], now
+
+    monday = monday_of(slots[0].start)
     offered = [slot for slot in slots if slot.start.date() < monday + timedelta(days=7)][:MAX_OFFERED]
     when = ""
-    if after and state.diary:
-        weeks_on = (monday - state.diary.week_start).days // 7
+    if after and same_doctor and state.candidate_slots:
+        weeks_on = (monday - monday_of(state.candidate_slots[0].start)).days // 7
         when = {0: " later that week", 1: " the week after"}.get(weeks_on, f" in the week of {monday.day} {monday:%b}")
     if gone:
         text = prompts.TIME_TAKEN if len(offered) > 1 else prompts.TIME_TAKEN_ONE_LEFT
     else:
-        text = prompts.offer(first.clinician, len(offered), when)
+        text = prompts.offer(offered[0].clinician, len(offered), when)
     return {
-        **update, "awaiting": "time", "candidate_slots": offered, "search_from": start,
-        "diary": DiaryPage(clinician_id=first.clinician_id, week_start=monday), **say(text),
+        **update, "awaiting": "time", "candidate_slots": offered, "search_from": start, "seen_clinicians": seen,
+        "more_times": "later" if len(slots) > len(offered) else "other_doctor" if others else None, **say(text),
     }
+
+
+def offer_again(state: CallState, gone: bool = False) -> dict:
+    """Go back to the times the patient chose from."""
+    return offer_times(
+        state, state.specialty, state.search_from, state.chosen_slot.clinician_id, state.seen_clinicians, gone=gone
+    )
 
 
 def choose(state: CallState, slot: Slot) -> dict:
@@ -240,6 +267,10 @@ def hear_time(state: CallState) -> dict:
     if left := leave_booking(state):
         return left
     text = state.messages[-1].text
+    if plain(text) == NOTHING_FITS:
+        return {"awaiting": None, "handoff_reason": "no_suitable_time"}
+    if OTHER_DOCTOR.search(plain(text)):
+        return offer_other_doctor(state)
     matches = named_times(text, [slot.start for slot in slots])
     if matches is not None:
         if len(matches) == 1:
@@ -267,8 +298,14 @@ def hear_time(state: CallState) -> dict:
 
 
 def offer_later(state: CallState) -> dict:
-    start = state.candidate_slots[-1].start + timedelta(minutes=1)
-    return offer_times(state, state.specialty, start, after=True)
+    last = state.candidate_slots[-1]
+    start = last.start + timedelta(minutes=1)
+    return offer_times(state, state.specialty, start, last.clinician_id, state.seen_clinicians, after=True)
+
+
+def offer_other_doctor(state: CallState) -> dict:
+    seen = [*state.seen_clinicians, state.candidate_slots[0].clinician_id]
+    return offer_times(state, state.specialty, get_settings().now(), seen=seen)
 
 
 # ---------- Confirming ----------
@@ -277,13 +314,15 @@ def hear_confirmation(state: CallState) -> dict:
     if left := leave_booking(state):
         return left
     text = state.messages[-1].text
+    if state.target_appointment and plain(text) == "yes move it":
+        return book(state)
     if CONFIRMED.fullmatch(plain(text)) and not ONLY_THANKS.fullmatch(plain(text)):
         return book(state)
     matches = named_times(text, [slot.start for slot in state.candidate_slots]) or []
     if len(matches) == 1 and state.candidate_slots[matches[0]] != state.chosen_slot:
         return choose(state, state.candidate_slots[matches[0]])
-    if SAYS_NO.match(plain(text)):
-        return offer_times(state, state.specialty, state.search_from)
+    if SAYS_NO.match(plain(text)) or NONE_FIT.search(plain(text)):
+        return offer_again(state)
     return ask_again(state, prompts.YES_OR_NO)
 
 
@@ -305,7 +344,7 @@ def book(state: CallState) -> dict:
             query = BookingQuery(patient_id=state.verified_patient_id, slot_id=slot_id)
             appointment_id = book_appointment(query, state.booking_key)
     except TimeTaken:
-        return offer_times(state, state.specialty, state.search_from, gone=True)
+        return offer_again(state, gone=True)
     except EHRError as error:
         chosen = state.chosen_slot
         change = f"{'moving a visit to' if moving else 'booking'} {spoken(chosen.start)} with {chosen.clinician}"

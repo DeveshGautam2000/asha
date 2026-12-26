@@ -17,7 +17,6 @@ from agent.nodes.booking import (
     Answer,
     ask_again,
     confirm_cancel,
-    monday_of,
     offer_times,
     say,
     start_booking,
@@ -25,7 +24,7 @@ from agent.nodes.booking import (
 from agent.nodes.identity import WANTS_A_PERSON
 from agent.nodes.intent import understand
 from agent.nodes.wrap_up import is_closing, is_only_yes, plain
-from agent.state import Appointment, CallState, DiaryPage
+from agent.state import Appointment, CallState
 from agent.times import named_times, spoken
 from agent.nodes.outage import system_failed
 from agent.tools import EHRError, cancel_appointment, list_appointments
@@ -133,22 +132,18 @@ def hear_which_visit(state: CallState) -> dict:
 
 
 def use_visit(state: CallState, visit: Appointment, action: Literal["move", "cancel"] | None) -> dict:
-    slot = visit.slot
-    update = {
-        "target_appointment": visit, "unclear_count": 0,
-        "diary": DiaryPage(clinician_id=slot.clinician_id, week_start=monday_of(slot.start)),
-    }
+    update = {"target_appointment": visit, "unclear_count": 0}
     if action == "cancel":
         return {**update, **confirm_cancel(visit)}
     if action == "move":
         return {**update, **move(state, visit)}
-    return {**update, "awaiting": "change", **say(prompts.move_or_cancel(spoken(slot.start)))}
+    return {**update, "awaiting": "change", **say(prompts.move_or_cancel(spoken(visit.slot.start)))}
 
 
 # ---------- Changing it ----------
 
 def move(state: CallState, visit: Appointment) -> dict:
-    return offer_times(state, visit.slot.specialty, get_settings().now())
+    return offer_times(state, visit.slot.specialty, get_settings().now(), doctor=visit.slot.clinician_id)
 
 
 def hear_change(state: CallState) -> dict:

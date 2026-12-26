@@ -11,7 +11,7 @@ from agent.logs import tool_call
 from agent.state import CallState
 
 TIMEOUT_SECONDS = 20  # for one model
-TOTAL_SECONDS = 50  # for all of them together; the chat page gives up after 60
+TOTAL_SECONDS = 50  # for all of them together; the Talk screen gives up after 60
 
 
 class LLMError(Exception):

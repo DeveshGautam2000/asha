@@ -13,8 +13,9 @@ MAYA, OTHER = 1, 2
 
 
 def free_slots(client, specialty="primary_care"):
-    params = {"specialty": specialty, "start": "2027-01-04", "end": "2027-01-08"}
-    return [slot["id"] for slot in client.get("/Slot", params=params).json()]
+    """The three open times of the specialty's first doctor."""
+    params = {"specialty": specialty, "start": "2027-01-04", "end": "2027-01-08", "limit": 50}
+    return [slot["id"] for slot in client.get("/Slot", params=params).json() if slot["practitioner"]["id"] in (1, 2)]
 
 
 def status_of(client, slot_id):

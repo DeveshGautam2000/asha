@@ -64,7 +64,7 @@ def add_visit(epic, *starts):
     for start in starts:
         for specialty in ("primary_care", "orthopedics"):
             for slot in epic.get("/Slot", params={"specialty": specialty, "start": start, "end": start[:10]}).json():
-                if slot["start"].startswith(start):
+                if slot["start"].startswith(start) and slot["practitioner"]["id"] in (1, 2):
                     assert epic.post("/Appointment", json={"patient_id": 1, "slot_id": slot["id"]}).status_code == 201
 
 

@@ -1,11 +1,10 @@
-"""Agent API: the /chat endpoints and the app's pages."""
+"""Agent API: /api/talk and the app's pages."""
 
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Thread
-from time import perf_counter
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exception_handlers import http_exception_handler
@@ -13,10 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as AnyHTTPException
 
 from agent.faq_rag import warm_up
-from agent.llm import LLMError
-from api import calls, pages
-from api.schemas import ChatRequest, ChatResponse, ResetRequest
-from api.view import show, show_unread
+from api import pages, talk
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
@@ -36,21 +32,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/chat/reset")
-def reset(request: ResetRequest) -> ChatResponse:
-    return show(calls.start(request.call_id))
-
-
-@app.post("/chat")
-def chat(request: ChatRequest) -> ChatResponse:
-    slot_id = int(request.slot_id) if request.slot_id else None
-    started = perf_counter()
-    try:
-        return show(calls.reply(request.call_id, request.text, slot_id))
-    except LLMError:  # already logged
-        return show_unread(calls.current(request.call_id), round((perf_counter() - started) * 1000))
-
-
+app.include_router(talk.router)
 app.include_router(pages.router)
 
 

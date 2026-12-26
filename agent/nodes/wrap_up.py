@@ -11,7 +11,7 @@ CLOSING = re.compile(
     r"|i'm done|thanks|thank you|thx|cheers|bye|goodbye|for now|today|very much|so much|ok|okay|great)\s*)+"
 )
 ONLY_POLITE = re.compile(r"(?:(?:ok|okay|great|today|else|for now)\s*)+")
-YES = re.compile(r"(?:(?:yes|yeah|yep|yup|sure|please|i do|there is|ok|okay|one more thing|something else)\s*)+")
+YES = re.compile(r"(?:(?:yes|yeah|yep|yup|sure|please|i do|there is|ok|okay|one more thing|something else|i need something else)\s*)+(?:thanks|thank you)?")
 
 
 def plain(text: str) -> str:

@@ -5,7 +5,6 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from agent.nodes.intent import BUTTONS, button, is_question_button
 from api import pages
 from api.main import UI_DIR, app
 
@@ -73,15 +72,6 @@ def test_home_has_the_agreed_words_and_links():
         ("/talk?need=book", "Book a visit"), ("/talk?need=change", "Change or cancel a visit"),
         ("/talk?need=question", "Ask a question"), ("/talk?need=person", "Talk to a person"),
     ]
-
-
-def test_each_home_choice_is_one_the_chat_page_knows():
-    script = (UI_DIR / "talk.js").read_text(encoding="utf-8")
-    needs = script.split("const NEEDS")[1].split("]);")[0]
-    known = dict(re.findall(r'\["(\w+)", "([^"]+)"\]', needs))
-    assert set(re.findall(r"need=(\w+)", get("/").text)) == set(known)
-    for text in known.values():
-        assert is_question_button(text) or button(text) in BUTTONS
 
 
 @pytest.mark.parametrize("path, name", [("/visits", "My visits"), ("/staff/sign-in", "Staff sign in")])

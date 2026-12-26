@@ -6,15 +6,18 @@ from agent.llm import about_last_message, ask_json
 from agent.prompts import ASK_QUESTION, CLARIFY_NEED, FIND_REQUESTS
 from agent.state import CallState, Intent, Message, Request
 
-# The chat page's suggested replies. Handled here, so they don't use up the model's daily limit.
+# The buttons on the Talk screen. Handled here, so they don't use up the model's daily limit.
 BUTTONS: dict[str, Intent] = {
     "book a visit": "new_appointment",
+    "book another visit": "new_appointment",
     "change or cancel": "change_cancel",
+    "change or cancel a visit": "change_cancel",
     "where do i park?": "faq",
     "what should i bring?": "faq",
     "when are you open?": "faq",
     "do you take my insurance?": "faq",
     "talk to a person": "human",
+    "no, talk to a person": "human",
 }
 
 
@@ -36,7 +39,7 @@ def is_question_button(text: str) -> bool:
 
 
 def ask_question(state: CallState) -> dict:
-    return {"messages": [Message(role="asha", text=ASK_QUESTION)]}
+    return {"unclear_count": 0, "messages": [Message(role="asha", text=ASK_QUESTION)]}
 
 
 def find_requests(state: CallState) -> FoundRequests:

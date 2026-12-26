@@ -4,6 +4,8 @@ Asha's words in agent/prompts.py are written for a conversation, and staff read 
 question at a time with buttons, so it has its own wording here, from design/Talk.dc.html.
 """
 
+from collections.abc import Iterator
+
 from pydantic import BaseModel
 
 from agent import prompts
@@ -297,15 +299,23 @@ NOT_DETAILS = ("Back", PERSON.label)
 
 def conversation(state: CallState) -> list[Said]:
     """Everything said, without the name and date of birth the patient gave."""
-    said, asked = [], ""
+    return [
+        Said(
+            who="Asha" if message.role == "asha" else "You",
+            text="Name and date of birth given" if is_identity else words([message]),
+        )
+        for message, is_identity in with_identity(state)
+    ]
+
+
+def with_identity(state: CallState) -> Iterator[tuple[Message, bool]]:
+    """Each message, and whether it answers the identity question."""
+    asked = ""
     for message in state.messages:
-        text = words([message])
         if message.role == "asha":
             asked = message.text
-        elif asked in ASKS_WHO and text not in NOT_DETAILS and not is_emergency(text):
-            text = "Name and date of birth given"
-        said.append(Said(who="Asha" if message.role == "asha" else "You", text=text))
-    return said
+        gives_details = message.role == "patient" and asked in ASKS_WHO
+        yield message, gives_details and message.text not in NOT_DETAILS and not is_emergency(message.text)
 
 
 # ---------- What was chosen ----------

@@ -21,6 +21,7 @@ MAX_SESSIONS = 500
 class PatientSession:
     patient_id: int | None = None
     name: str | None = None
+    phone: str | None = None
     failed_tries: int = 0
     cancelled: dict[int, Appointment] = field(default_factory=dict)  # in this session, so they can be undone
     last_used: float = field(default_factory=monotonic)

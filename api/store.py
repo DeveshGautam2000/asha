@@ -1,8 +1,10 @@
 """Asha's own database. Patients, times and visits are not here: they stay in mock Epic."""
 
+from datetime import datetime
 from functools import lru_cache
+from typing import Literal
 
-from sqlalchemy import Engine
+from sqlalchemy import JSON, Engine, String
 from sqlalchemy.orm import registry
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
@@ -32,6 +34,35 @@ class Staff(AshaTable, table=True):
     email: str = Field(unique=True)  # lower case
     password_hash: str | None = None  # None can't sign in
     role: str
+
+
+HandoffReason = Literal[
+    "emergency", "other_specialty", "not_verified", "asked_for_person", "unclear", "system_down", "medical_question",
+    "no_suitable_time", "no_answer",
+]
+
+
+class Handoff(AshaTable, table=True):
+    """Someone who needs a person. It quotes the patient, so only staff may see it and it is never logged."""
+
+    __tablename__ = "handoffs"
+
+    id: int | None = Field(default=None, primary_key=True)
+    call_id: str = Field(index=True)
+    reason: HandoffReason = Field(sa_type=String)
+    team: str
+    patient_id: int | None = None  # None if Asha couldn't confirm who they are
+    name: str | None = None  # from the record, or else what they said it was
+    phone: str | None = None  # only from the record
+    identity: str
+    summary: str
+    wanted: str
+    done: str
+    said: list[dict[str, str]] = Field(sa_type=JSON)  # the last few things, without name and date of birth
+    status: Literal["waiting", "taken"] = Field(default="waiting", sa_type=String, index=True)
+    taken_by: int | None = Field(default=None, foreign_key="staff.id")
+    created_at: datetime  # UTC, like taken_at
+    taken_at: datetime | None = None
 
 
 def connect(url: str, **options) -> Engine:

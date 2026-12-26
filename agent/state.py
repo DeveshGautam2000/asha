@@ -92,6 +92,7 @@ class CallState(BaseModel):
     given_birthdate: date | None = None
     verified_patient_id: int | None = None
     patient_name: str | None = None  # from the record, once verified. Shown on the page, never logged
+    patient_phone: str | None = None  # from the record too, for staff to call back. Never logged
     verification_attempts: int = Field(default=0, ge=0)  # failed ones
     specialty: Specialty | None = None
     visit_reason: str | None = None  # in the patient's words, so never logged

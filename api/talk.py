@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request, Response
 
 from agent.llm import LLMError
-from api import calls, sessions
+from api import calls, desk, sessions
 from api.calls import Call
 from api.schemas import BackRequest, TalkRequest, TalkResponse
 from api.screens import CANT_READ, LOST, STEP_NUMBERS, chosen, conversation, screen
@@ -32,7 +32,7 @@ def out_of_date(call: Call, turn: int | None) -> bool:
 def start(request: TalkRequest, browser: Request) -> Call:
     """Only a link on My visits carries the patient over. Anyone else is asked who the visit is for."""
     patient = sessions.find(browser) if request.from_visits else None
-    return calls.start(patient.patient_id, patient.name) if patient else calls.start()
+    return calls.start(patient.patient_id, patient.name, patient.phone) if patient else calls.start()
 
 
 def remember_patient(before: int | None, call: Call, browser: Request, response: Response) -> None:
@@ -43,7 +43,7 @@ def remember_patient(before: int | None, call: Call, browser: Request, response:
     if state.verified_patient_id is None:
         sessions.sign_out(browser, response)
     else:
-        sessions.replace(browser, response, PatientSession(state.verified_patient_id, state.patient_name))
+        sessions.replace(browser, response, PatientSession(state.verified_patient_id, state.patient_name, state.patient_phone))
 
 
 @router.post("")
@@ -53,6 +53,7 @@ def talk(request: TalkRequest, browser: Request, response: Response) -> TalkResp
         return show(calls.start(), LOST)
     before = call.state.verified_patient_id
     shown = answer(request, call)
+    desk.report(call)
     remember_patient(before, call, browser, response)
     return shown
 
@@ -90,4 +91,6 @@ def back(request: BackRequest, browser: Request, response: Response) -> TalkResp
             before = call.state.verified_patient_id
             calls.back(call)
             remember_patient(before, call, browser, response)
-        return show(call)
+        shown = show(call)
+    desk.report(call)
+    return shown

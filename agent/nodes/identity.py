@@ -20,7 +20,7 @@ def change_patient(state: CallState) -> dict:
     """Start again with someone else. Failed tries still count."""
     done = [f"{item} (for record {state.verified_patient_id})" for item in state.done]
     return {
-        "verified_patient_id": None, "patient_name": None, "specialty": None, "visit_reason": None,
+        "verified_patient_id": None, "patient_name": None, "patient_phone": None, "specialty": None, "visit_reason": None,
         "candidate_slots": [], "chosen_slot": None, "booking_key": None, "target_appointment": None, "upcoming": [],
         "booked_visit": None, "done": done, "unclear_count": 0, **ask_identity(state),
     }
@@ -39,6 +39,7 @@ def check_identity(state: CallState) -> dict:
         if patient := find_patient(PatientQuery(name=name, birthdate=birthdate)):
             return {
                 "awaiting": None, "verified_patient_id": patient.id, "patient_name": patient.name,
+                "patient_phone": patient.phone,
                 "given_name": None, "given_birthdate": None,
             }
         # Never say which part was wrong, or whether the name is known.

@@ -42,12 +42,13 @@ class PatientQuery(BaseModel):
 
 
 class PatientMatch(BaseModel):
-    """The agent has no need for the patient's other details."""
+    """The phone number is only for staff to call back. The agent has no need for other details."""
 
     model_config = ConfigDict(hide_input_in_errors=True)
 
     id: int
     name: str
+    phone: str | None = None
 
 
 @lru_cache

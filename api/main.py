@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as AnyHTTPException
 
 from agent.faq_rag import warm_up
-from api import pages, staff, talk, visits
+from api import desk, pages, staff, talk, visits
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
@@ -36,6 +36,7 @@ def health() -> dict[str, str]:
 app.include_router(talk.router)
 app.include_router(visits.router)
 app.include_router(staff.router)
+app.include_router(desk.router)
 app.include_router(pages.router)
 
 

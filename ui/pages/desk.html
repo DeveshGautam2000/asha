@@ -1,0 +1,28 @@
+<div class="desk">
+  <section class="waiting" aria-label="Waiting">
+    <h1 id="head" role="status">Front desk</h1>
+    <p class="as-of" id="as-of">One moment.</p>
+    <p class="error" id="stale" role="alert" hidden>This page isn't updating, so someone may be missing. Trying again.</p>
+    <div class="people" id="people"></div>
+  </section>
+  <div class="desk-main">
+    <section id="person" aria-labelledby="title" hidden>
+      <h2 id="title"></h2>
+      <p class="desk-summary" id="summary"></p>
+      <div class="desk-act">
+        <button class="btn" id="take" type="button"></button>
+        <button class="btn btn-secondary" id="undo" type="button">Undo</button>
+        <span id="note" role="status"></span>
+      </div>
+      <div class="desk-facts">
+        <div><h3>What Asha knows</h3><dl id="facts"></dl></div>
+        <div><h3>Last things said</h3><dl class="said-last" id="said"></dl></div>
+      </div>
+    </section>
+    <section class="live">
+      <h3 id="live-title">Asha's calls</h3>
+      <ul id="live"></ul>
+    </section>
+  </div>
+</div>
+<script src="/desk.js"></script>

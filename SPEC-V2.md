@@ -263,3 +263,15 @@ Where this section and the rest of the spec disagree, this section wins.
 - **Every `/staff` page** needs the session too, not only the API. Visitors go to sign in, then on to the page they
   wanted. Sessions are kept in memory, so a restart signs staff out.
 - **The 1-minute wait** counts wrong tries by everyone together, so changing the email or browser gives no more tries.
+- **Front desk (A-9):** `handoffs` holds everything the page shows, including the last four things said, so it works
+  without the `calls` tables, which come with B-1. It also has `team`, `name`, `phone`, `identity` and `done`.
+- **One line per person:** if someone needs help twice in a call, their line is updated, and an emergency stays red. They
+  get a new line only if someone had already taken the first, or if the call is now about another patient.
+- **Order:** emergencies, then everyone else, longest wait first in each group. The design's example shows shorter waits
+  first. People I took in the last 8 hours stay at the end of the list, so Undo keeps working.
+- **Callers Asha couldn't confirm** show the name they gave, marked "Failed twice" or "Not confirmed". Their date of birth
+  is never kept, and there is no phone number to call.
+- **The button** says "Take this one" instead of "Take the call": this demo has no phone line to answer.
+- **Live calls** are those with a message in the last 5 minutes.
+- **The patient's phone number** now comes with the record lookup and is kept with the call, so staff can call back even
+  when the clinic system is down. It is never logged, sent to the model or said by Asha.

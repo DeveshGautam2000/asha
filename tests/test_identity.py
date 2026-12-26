@@ -96,10 +96,10 @@ def test_asha_never_repeats_patient_details(lookups):
     assert not any(detail in said for detail in ("Maya", "Fernandes", "1988", phone))
 
 
-def test_the_agent_only_receives_the_patients_id_and_name(client, monkeypatch):
+def test_the_agent_only_receives_the_patients_id_name_and_phone(client, monkeypatch):
     monkeypatch.setattr(tools, "get_client", lambda: client)
     match = tools.find_patient(tools.PatientQuery(name="Maya Fernandes", birthdate="1988-03-14"))
-    assert match.model_dump() == {"id": 1, "name": "Maya Fernandes"}
+    assert match.model_dump() == {"id": 1, "name": "Maya Fernandes", "phone": "555-0100"}  # the phone is for staff
 
 
 def test_a_verified_patient_is_not_asked_again(lookups):

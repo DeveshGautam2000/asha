@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from threading import Lock
+from time import monotonic
 from uuid import uuid4
 
 from agent.graph import start_call, take_turn
@@ -22,17 +23,19 @@ class Call:
     earlier: list[CallState] = field(default_factory=list)  # one for each step the patient can go back to
     went_back: bool = False  # to this step, so what was wrong with the last answer no longer matters
     lock: Lock = field(default_factory=Lock)  # one message at a time
+    last_used: float = field(default_factory=monotonic)
+    reported: tuple[int, str | None] = (0, None)  # what the front desk has been told; see api/desk.py
 
 
 calls: dict[str, Call] = {}
 calls_lock = Lock()
 
 
-def start(patient_id: int | None = None, name: str | None = None) -> Call:
+def start(patient_id: int | None = None, name: str | None = None, phone: str | None = None) -> Call:
     """Start a call, already verified for a patient who comes from My visits."""
     call_id = f"c_{uuid4().hex}"
     state = start_call(call_id)
-    call = Call(state.model_copy(update={"verified_patient_id": patient_id, "patient_name": name}))
+    call = Call(state.model_copy(update={"verified_patient_id": patient_id, "patient_name": name, "patient_phone": phone}))
     with calls_lock:
         while len(calls) >= MAX_CALLS:
             del calls[next(iter(calls))]
@@ -42,6 +45,13 @@ def start(patient_id: int | None = None, name: str | None = None) -> Call:
 
 def find(call_id: str) -> Call | None:
     return calls.get(call_id)
+
+
+def in_progress(max_idle_seconds: float) -> list[Call]:
+    """Newest last. A patient who has gone quiet has probably left the page."""
+    with calls_lock:
+        everyone = list(calls.values())
+    return [call for call in everyone if not call.state.ended and monotonic() - call.last_used <= max_idle_seconds]
 
 
 def can_go_back(call: Call) -> bool:

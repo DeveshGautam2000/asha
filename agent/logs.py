@@ -24,7 +24,7 @@ from agent.state import ToolCall as ToolCallRecord
 HIDDEN = "[hidden]"
 PRIVATE_KEYS = {
     "birthdate", "date_of_birth", "dob", "full_name", "given_birthdate", "given_name", "message", "messages", "name",
-    "note", "patient_name", "phone", "request_text", "text",
+    "note", "patient_name", "patient_phone", "phone", "request_text", "text",
 }
 PRIVATE_URL_PARTS = re.compile(r"\b(name|birthdate|phone)=[^&\s'\"]*", re.I)
 PHONE = re.compile(r"(?<![\w-])(?:\+?\d{1,3}[ .-]?)?(?:\(?\d{2,4}\)?[ .-]?)?\d{3}[ .-]?\d{4}(?![\w-])")

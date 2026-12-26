@@ -113,7 +113,7 @@ def sign_in(identity: Identity, request: Request, response: Response) -> None:
         note("sign in", "no match")
         # Never say which part was wrong, or whether the name is known.
         raise refused(LOCKED if session.failed_tries >= MAX_FAILED_ATTEMPTS else NOT_FOUND, response)
-    sessions.replace(request, response, PatientSession(patient.id, patient.name))
+    sessions.replace(request, response, PatientSession(patient.id, patient.name, patient.phone))
     note("sign in", "verified")
 
 

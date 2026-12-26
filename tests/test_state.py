@@ -36,7 +36,7 @@ def full_state() -> CallState:
 
 def test_holds_everything_the_spec_lists():
     assert set(CallState.model_fields) == {
-        "call_id", "messages", "intent", "request_text", "pending_requests", "unclear_count", "awaiting", "given_name", "given_birthdate", "verified_patient_id", "patient_name", "verification_attempts", "specialty",
+        "call_id", "messages", "intent", "request_text", "pending_requests", "unclear_count", "awaiting", "given_name", "given_birthdate", "verified_patient_id", "patient_name", "patient_phone", "verification_attempts", "specialty",
         "visit_reason", "candidate_slots", "search_from", "picked_slot_id", "chosen_slot", "booking_key", "more_times", "seen_clinicians",
         "tool_calls", "upcoming", "target_appointment", "booked_visit", "done", "unconfirmed", "handoff_reason", "handoff_team", "handoff_summary", "alerts", "asked_anything_else", "ended",
     }

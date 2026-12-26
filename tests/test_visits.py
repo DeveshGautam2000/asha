@@ -285,8 +285,8 @@ def test_reminder_choices_are_saved_for_each_patient(maya, store):
 
 
 def test_the_two_databases_stay_apart(engine, store):
-    assert inspect(store).get_table_names() == ["reminders"]
-    assert "reminders" not in inspect(engine).get_table_names()
+    assert inspect(store).get_table_names() == ["reminders", "staff"]
+    assert not {"reminders", "staff"} & set(inspect(engine).get_table_names())
 
 
 def test_reminders_survive_a_restart(tmp_path, monkeypatch):

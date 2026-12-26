@@ -7,8 +7,10 @@ from html import escape
 from pathlib import Path
 from string import Template
 
-from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from api.staff import StaffSession, signed_in
 
 PARTS = Path(__file__).resolve().parent.parent / "ui" / "pages"
 PATIENT_LINKS = {
@@ -39,12 +41,13 @@ def patient_page(title: str, content: str, links: list[str], status: int = 200, 
     return HTMLResponse(part("patient", head=head, links=shown, content=content, footer=footer), status)
 
 
-def staff_page(path: str, content: str) -> HTMLResponse:
+def staff_page(path: str, content: str, person: StaffSession) -> HTMLResponse:
     links = [
         f'<a href="{url}"{" aria-current=\"page\"" if url == path else ""}>{name}</a>'
         for url, name in STAFF_PAGES.items()
     ]
-    links.append('<a class="sign-out" href="/">Sign out</a>')  # A-8 makes this end a real session
+    links.append(f'<span class="who-is-in">{escape(f"{person.name}, {person.role}")}</span>')
+    links.append('<button class="link" id="sign-out" type="button">Sign out</button>')
     head = part("head", title=escape(f"{STAFF_PAGES[path]} - Asha"))
     return HTMLResponse(part("staff", head=head, links="\n  ".join(links), content=content))
 
@@ -68,8 +71,12 @@ def visits() -> HTMLResponse:
 
 
 @router.get("/staff/sign-in")
-def staff_sign_in() -> HTMLResponse:
-    return patient_page("Staff sign in", part("not-built", name="Staff sign in"), ["talk", "call"])  # until A-8
+def staff_sign_in(request: Request, next: str = "/staff") -> Response:
+    if next not in STAFF_PAGES:  # never send anyone to an address made up by someone else
+        next = "/staff"
+    if signed_in(request):
+        return RedirectResponse(next, 303)
+    return HTMLResponse(part("sign-in", head=part("head", title="Staff sign in - Asha"), next=next))
 
 
 @router.get("/talk")
@@ -79,8 +86,10 @@ def talk() -> HTMLResponse:
 
 def add_staff_page(path: str, name: str) -> None:
     @router.get(path)
-    def show() -> HTMLResponse:
-        return staff_page(path, part("not-built", name=escape(name)))
+    def show(request: Request) -> Response:
+        if not (person := signed_in(request)):  # ended since the check in api/staff.py
+            return RedirectResponse("/staff/sign-in", 303)
+        return staff_page(path, part("not-built", name=escape(name)), person)
 
 
 for path, name in STAFF_PAGES.items():

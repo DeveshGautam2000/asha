@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+$head
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="sign-in-page">
+  <div class="brand" aria-hidden="true">
+    <svg viewBox="0 0 64 64"><path class="arch" d="M10.5 58V28.5a21.5 21.5 0 0 1 43 0V58"/><path class="bar" d="M10.5 43H53.5"/><path class="sun" d="M19.5 36.5a12.5 12.5 0 0 1 25 0Z"/></svg>
+    <span>Asha</span>
+  </div>
+  <main id="main" tabindex="-1">
+    <!-- "post" keeps the password out of the address, even without JavaScript. -->
+    <form class="sign-in" id="sign-in" method="post" data-next="$next" novalidate>
+      <h1>Staff sign in</h1>
+      <p class="lead">For front desk and clinic teams.</p>
+      <label for="email">Work email</label>
+      <input id="email" type="email" autocomplete="username" aria-describedby="error">
+      <div class="password-top">
+        <label for="password">Password</label>
+        <button class="link" id="show" type="button" aria-label="Show password">Show</button>
+      </div>
+      <input id="password" type="password" autocomplete="current-password" aria-describedby="error">
+      <p class="error" id="error" role="alert" hidden></p>
+      <button class="btn btn-primary" id="submit">Sign in</button>
+      <noscript><p>This page needs JavaScript.</p></noscript>
+      <p class="cant">Can't sign in? Call the front desk on 555-0142.</p>
+      <div class="sign-in-foot"><a href="/">I'm a patient</a><span>Practice project. Don't use a real password.</span></div>
+    </form>
+  </main>
+</div>
+<script src="/sign-in.js"></script>
+</body>
+</html>

@@ -8,7 +8,8 @@ from sqlmodel import Session, create_engine
 
 from agent.config import Settings
 from agent.faq_rag import sections
-from api.store import connect
+from api import staff
+from api.store import DEMO_EMAIL, add_demo_staff, connect
 from mock_epic.db import get_session
 from mock_epic.main import app, get_settings, get_today
 from mock_epic.seed import seed
@@ -47,6 +48,19 @@ def store(monkeypatch):
     monkeypatch.setattr("api.store.get_engine", lambda: engine)
     yield engine
     engine.dispose()
+
+
+STAFF = {"email": DEMO_EMAIL, "password": "a made-up password"}
+
+
+@pytest.fixture
+def staff_store(store, monkeypatch):
+    """Asha's database with the demo staff account, and nobody signed in."""
+    add_demo_staff(store, STAFF["password"])
+    staff.sessions.clear()
+    monkeypatch.setattr(staff, "tries", staff.Tries())
+    yield store
+    staff.sessions.clear()
 
 
 TODAY = date(2027, 1, 4)  # the Monday of the sample conversations

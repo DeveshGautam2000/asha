@@ -5,11 +5,18 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from api import pages
+from api import pages, staff
 from api.main import UI_DIR, app
 
 client = TestClient(app)
 BROWSER = {"accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+
+@pytest.fixture(autouse=True)
+def signed_in(monkeypatch):
+    """These pages are shown to staff. test_staff.py covers everyone else."""
+    monkeypatch.setitem(staff.sessions, "token", staff.StaffSession(1, "Nadia Rahman", "front desk", float("inf")))
+    client.cookies.set(staff.COOKIE, "token")
 
 
 def get(path):
@@ -25,7 +32,7 @@ def test_every_staff_page_marks_itself_in_the_menu_and_has_sign_out():
         links = re.findall(r'<a href="(/staff[^"]*)"( aria-current="page")?>([^<]+)</a>', page)
         assert [(url, name) for url, _, name in links] == list(pages.STAFF_PAGES.items())
         assert [url for url, current, _ in links if current] == [path]
-        assert "Sign out" in page
+        assert "Nadia Rahman, front desk" in page and "Sign out" in page
 
 
 def test_pages_share_the_styles_logo_and_icons():
@@ -37,7 +44,7 @@ def test_pages_share_the_styles_logo_and_icons():
 
 
 def test_every_file_and_link_on_a_page_works():
-    for page in [*(page for _, page in staff_pages()), *(get(path).text for path in ("/", "/visits", "/staff/sign-in", "/nowhere", "/talk"))]:
+    for page in [*(page for _, page in staff_pages()), *(get(path).text for path in ("/", "/visits", "/nowhere", "/talk"))]:
         for url in set(re.findall(r'(?:href|src)="(/[^"]*)"', page)):
             assert get(url).status_code == 200, url
 
@@ -74,10 +81,9 @@ def test_home_has_the_agreed_words_and_links():
     ]
 
 
-@pytest.mark.parametrize("path, name", [("/staff/sign-in", "Staff sign in")])
-def test_pages_still_to_come_say_so(path, name):
-    page = get(path).text
-    assert f"<h1>{name}</h1>" in page and "This page isn't built yet." in page
+def test_pages_still_to_come_say_so():
+    for path, page in staff_pages():
+        assert f"<h1>{pages.STAFF_PAGES[path]}</h1>" in page and "This page isn't built yet." in page
 
 
 def test_only_the_tokens_define_colours():

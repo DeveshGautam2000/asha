@@ -258,3 +258,8 @@ Where this section and the rest of the spec disagree, this section wins.
 - **Visits have a reason** in mock Epic, from the orthopedics question. Without one, the page says "Visit".
 - **"After that"** lists visits booked after the next one, which the design doesn't show.
 - **Asha's own database** is `asha.sqlite` (`ASHA_DB_PATH`). It starts with `reminders`. The page says nothing is sent.
+- **Staff sign in (A-8):** the demo account is Nadia Rahman, `nadia@clinic.example`. Its password always follows
+  `STAFF_PASSWORD` in `.env`. Until that is set, or while it is still the placeholder, nobody can sign in.
+- **Every `/staff` page** needs the session too, not only the API. Visitors go to sign in, then on to the page they
+  wanted. Sessions are kept in memory, so a restart signs staff out.
+- **The 1-minute wait** counts wrong tries by everyone together, so changing the email or browser gives no more tries.

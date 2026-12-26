@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as AnyHTTPException
 
 from agent.faq_rag import warm_up
-from api import pages, talk, visits
+from api import pages, staff, talk, visits
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
@@ -25,6 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Asha agent API", lifespan=lifespan)
+app.middleware("http")(staff.only_staff)
 
 
 @app.get("/health")
@@ -34,6 +35,7 @@ def health() -> dict[str, str]:
 
 app.include_router(talk.router)
 app.include_router(visits.router)
+app.include_router(staff.router)
 app.include_router(pages.router)
 
 

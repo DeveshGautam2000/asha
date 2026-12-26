@@ -3,6 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 from functools import lru_cache
+from time import sleep
 
 import httpx
 from pydantic import BaseModel, ConfigDict, TypeAdapter
@@ -12,6 +13,8 @@ from agent.logs import tool_call
 from agent.state import Appointment, Slot, Specialty
 
 TIMEOUT_SECONDS = 3
+TRIES = 3  # the first, and up to 2 more
+FIRST_PAUSE_SECONDS = 0.3  # doubles each time
 
 
 class EHRError(Exception):
@@ -20,6 +23,11 @@ class EHRError(Exception):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
+
+    @property
+    def refused(self) -> bool:
+        """It answered with a clear no (4xx). Otherwise a change may have been made before the reply was lost."""
+        return self.status is not None and self.status < 500
 
 
 class TimeTaken(Exception):
@@ -44,7 +52,7 @@ def get_client() -> httpx.Client:
     return httpx.Client(base_url=get_settings().mock_epic_url, timeout=TIMEOUT_SECONDS)
 
 
-def request(method: str, path: str, **details) -> httpx.Response:
+def request_once(method: str, path: str, **details) -> httpx.Response:
     problem = status = None
     try:
         response = get_client().request(method, path, **details)
@@ -54,6 +62,27 @@ def request(method: str, path: str, **details) -> httpx.Response:
     except httpx.HTTPError as error:
         problem = type(error).__name__
     raise EHRError(f"{method} {path}: {problem}", status)
+
+
+def request(method: str, path: str, tries: int = TRIES, **details) -> httpx.Response:
+    """Send a request, trying again if the system is slow or failing.
+
+    Every request is safe to repeat: bookings carry a key, and moving or cancelling twice changes nothing more.
+    """
+    for number in range(1, tries):
+        with tool_call("retry") as attempt:
+            attempt.result = refusal = None  # only failed tries are worth a line in the log
+            try:
+                return request_once(method, path, **details)
+            except EHRError as error:
+                if error.refused:
+                    refusal = error
+                else:
+                    attempt.result = f"Try {number} failed: {error.status or 'no reply'}"
+        if refusal:
+            raise refusal
+        sleep(FIRST_PAUSE_SECONDS * 2 ** (number - 1))
+    return request_once(method, path, **details)
 
 
 def find_patient(query: PatientQuery) -> PatientMatch | None:
@@ -163,17 +192,19 @@ def cancel_appointment(appointment_id: int) -> None:
         call.result = "Cancelled, time freed"
 
 
-def list_appointments(patient_id: int) -> list[Appointment]:
+def list_appointments(patient_id: int, tries: int = TRIES) -> list[Appointment]:
     """A patient's upcoming visits, earliest first."""
     with tool_call("list_appointments") as call:
-        response = request("GET", "/Appointment", params={"patient": patient_id})
+        response = request("GET", "/Appointment", tries, params={"patient": patient_id})
         found = TypeAdapter(list[EpicAppointment]).validate_json(response.content)
         call.result = f"{len(found)} upcoming" if found else "None found"
         return [Appointment(id=visit.id, slot=visit.slot.to_slot()) for visit in found]
 
 
-def clinician_week(clinician_id: int, week_start: date) -> Week:
+def clinician_week(clinician_id: int, week_start: date, tries: int = TRIES) -> Week:
     """All of a clinician's times in one week. It never says who has a taken one."""
     with tool_call("clinician_week"):
-        response = request("GET", f"/Practitioner/{clinician_id}/week", params={"start": week_start.isoformat()})
+        response = request(
+            "GET", f"/Practitioner/{clinician_id}/week", tries, params={"start": week_start.isoformat()}
+        )
         return Week.model_validate_json(response.content)

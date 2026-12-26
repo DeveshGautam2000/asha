@@ -2,7 +2,7 @@
 
 from agent.logs import tool_call
 from agent.nodes.intent import BUTTONS
-from agent.prompts import EMERGENCY, EMERGENCY_NOTE, HANDOFF_NOTES, NOT_VERIFIED_NOTE, connecting_to
+from agent.prompts import EMERGENCY, EMERGENCY_NOTE, HANDOFF_NOTES, NOT_VERIFIED_NOTE, UNCONFIRMED_NOTE, connecting_to
 from agent.state import CallState, Message
 from agent.teams import FRONT_DESK, NURSES, specialty_team
 from agent.times import spoken
@@ -54,6 +54,8 @@ def need(state: CallState, team: str) -> str:
             text = f"Wants a specialty Asha can't book, sent to {team}{said or asked}"
         case "verification_failed":
             text = f"Wanted to {doing}{asked}"
+        case "ehr_error":
+            text = f"Wanted to {doing}, but the record system stopped answering"
         case "no_suitable_time":
             text = f"Wants to {doing}, but none of the open times suited"
         case "low_faq_confidence":
@@ -76,8 +78,11 @@ def summarise(state: CallState, team: str) -> str:
         who = f"Caller not verified after {state.verification_attempts} tries."
     else:
         who = "Caller not verified."
-    done = f"Already done: {'; '.join(state.done)}." if state.done else "Nothing has been changed or booked."
-    return f"{who} {need(state, team)} {done}"
+    done = f"Already done: {'; '.join(state.done)}" if state.done else "Nothing has been changed or booked"
+    if state.unconfirmed:
+        check = f"lease check the diary, as {state.unconfirmed} may or may not have gone through"
+        done = f"{done}; p{check}" if state.done else f"P{check}"
+    return f"{who} {need(state, team)} {done}."
 
 
 def end_with_staff(state: CallState, team: str) -> dict:
@@ -96,6 +101,8 @@ def hand_off(state: CallState) -> dict:
     note = HANDOFF_NOTES.get(state.handoff_reason)
     if state.handoff_reason == "human_requested" and state.verified_patient_id is None:
         note = NOT_VERIFIED_NOTE
+    if state.unconfirmed:
+        note = UNCONFIRMED_NOTE
     message = Message(role="asha", text=connecting_to(team), note=note)
     return {**end_with_staff(state, team), "messages": [message]}
 

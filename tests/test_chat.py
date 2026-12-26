@@ -146,22 +146,20 @@ def test_taken_times_never_say_who_has_them(caller):
     assert all(set(b) == {"start", "minutes", "status", "slot_id"} and b["slot_id"] is None for b in taken)
 
 
-def test_an_outage_can_be_tried_again(caller, epic, monkeypatch):
+def test_an_outage_goes_to_staff(caller, monkeypatch):
     caller.say("Book a visit")
 
     def fail():
         raise tools.EHRError("GET /Patient: 503", 503)
 
     monkeypatch.setattr(tools, "get_client", fail)
-    response = caller.post(MAYA)
-    assert response.status_code == 503
-    assert "Maya" not in response.text
-    monkeypatch.setattr(tools, "get_client", lambda: epic)
-    assert caller.say(MAYA) == "Is this for primary care or orthopedics?"
+    assert caller.say(MAYA) == "Connecting you to the front desk."
+    assert caller.note.startswith("Sorry")
+    assert (caller.state["path"], caller.state["ended"], caller.last["diary"]) == ("human", True, None)
 
 
 def test_a_diary_problem_does_not_lose_the_booking(caller, monkeypatch):
-    def fail(*args):
+    def fail(*args, **options):
         raise tools.EHRError("GET /Practitioner: 503", 503)
 
     caller.say(*BOOKING, "Tue 10:00")

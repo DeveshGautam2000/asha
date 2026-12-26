@@ -247,7 +247,7 @@ def test_a_time_someone_else_took_is_replaced(engine):
     assert visits(engine)[-1] == "2027-01-07T09:00"
 
 
-def test_sending_yes_twice_after_a_lost_reply_books_once(engine, epic, monkeypatch):
+def test_a_lost_reply_is_retried_and_books_once(engine, epic, monkeypatch):
     state = talk(*READY, "Primary care", "Tue 10:00")
     lost = []
 
@@ -260,11 +260,9 @@ def test_sending_yes_twice_after_a_lost_reply_books_once(engine, epic, monkeypat
             return response
 
     monkeypatch.setattr(tools, "get_client", LosesFirstReply)
-    with pytest.raises(tools.EHRError):
-        take_turn(state, "Yes")
-    assert len(visits(engine)) == 2  # it was booked, but Asha never heard back
-    again = take_turn(state, "Yes")
-    assert again.messages[-2].text == "See you Tue 5 Jan at 10:00 AM."
+    after = take_turn(state, "Yes")
+    assert lost
+    assert after.messages[-2].text == "See you Tue 5 Jan at 10:00 AM."
     assert len(visits(engine)) == 2
 
 

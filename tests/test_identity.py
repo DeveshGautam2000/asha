@@ -140,7 +140,5 @@ def test_an_outage_does_not_count_as_a_failed_attempt(engine, client_for, monkey
     broken = client_for(engine, error_rate=1)
     monkeypatch.setattr(tools, "get_client", lambda: broken)
     state = talk("Book a visit")
-    before = state.model_copy(deep=True)
-    with pytest.raises(tools.EHRError, match="^GET /Patient: 503"):
-        take_turn(state, MAYA)
-    assert state == before
+    after = take_turn(state, MAYA)
+    assert (after.verification_attempts, after.verified_patient_id, after.handoff_reason) == (0, None, "ehr_error")

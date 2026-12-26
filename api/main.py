@@ -10,7 +10,6 @@ from fastapi.staticfiles import StaticFiles
 
 from agent.faq_rag import warm_up
 from agent.llm import LLMError
-from agent.tools import EHRError
 from api import calls
 from api.schemas import ChatRequest, ChatResponse, ResetRequest
 from api.view import show
@@ -43,7 +42,7 @@ def chat(request: ChatRequest) -> ChatResponse:
     slot_id = int(request.slot_id) if request.slot_id else None
     try:
         state = calls.reply(request.call_id, request.text, slot_id)
-    except (LLMError, EHRError):
+    except LLMError:
         raise HTTPException(503, "Asha can't answer right now") from None  # already logged
     return show(state)
 

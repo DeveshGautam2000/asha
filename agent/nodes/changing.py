@@ -27,7 +27,8 @@ from agent.nodes.intent import understand
 from agent.nodes.wrap_up import is_closing, is_only_yes, plain
 from agent.state import Appointment, CallState, DiaryPage
 from agent.times import named_times, spoken
-from agent.tools import cancel_appointment, list_appointments
+from agent.nodes.outage import system_failed
+from agent.tools import EHRError, cancel_appointment, list_appointments
 
 MOVE = re.compile(
     r"\b(?:mov(?:e|ing)|reschedul\w+|re schedul\w+|postpone|push (?:it )?back|swap"
@@ -177,7 +178,10 @@ def hear_cancel_confirmation(state: CallState) -> dict:
     text = plain(state.messages[-1].text)
     if (CONFIRMED.fullmatch(text) or CONFIRMED_CANCEL.fullmatch(text)) and not ONLY_THANKS.fullmatch(text):
         visit = state.target_appointment
-        cancel_appointment(visit.id)
+        try:
+            cancel_appointment(visit.id)
+        except EHRError as error:
+            return system_failed(error, f"cancelling the visit on {spoken(visit.slot.start)}")
         return {
             "done": [*state.done, f"cancelled the visit on {spoken(visit.slot.start)}"],
             "awaiting": None, "target_appointment": None, "upcoming": [], "unclear_count": 0,

@@ -14,12 +14,14 @@ from agent import prompts
 from agent.config import get_settings
 from agent.llm import LLMError, about_last_message, ask_json
 from agent.nodes.identity import WANTS_A_PERSON
+from agent.nodes.outage import system_failed
 from agent.nodes.wrap_up import is_only_yes, plain
 from agent.state import Appointment, CallState, DiaryPage, Message, Slot, Specialty
 from agent.teams import OTHER_SPECIALTY
 from agent.times import named_times, spoken
 from agent.tools import (
     BookingQuery,
+    EHRError,
     MoveQuery,
     SlotQuery,
     TimeTaken,
@@ -198,7 +200,10 @@ def offer_times(state: CallState, specialty: Specialty, start: datetime, after: 
     """
     update = {"specialty": specialty, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0}
     end = start.date() + timedelta(days=DAYS_TO_SEARCH)
-    slots = search_slots(SlotQuery(specialty=specialty, start=start, end=end))
+    try:
+        slots = search_slots(SlotQuery(specialty=specialty, start=start, end=end))
+    except EHRError as error:
+        return {**update, **system_failed(error)}  # keeps the specialty, for staff
     if not slots:
         return {**update, "awaiting": None, "handoff_reason": "no_suitable_time"}
 
@@ -282,6 +287,14 @@ def hear_confirmation(state: CallState) -> dict:
     return ask_again(state, prompts.YES_OR_NO)
 
 
+def saved_visit(state: CallState, appointment_id: int) -> Appointment:
+    """What the record system now holds. If it stops answering, the time it has just confirmed."""
+    try:
+        return next(v for v in list_appointments(state.verified_patient_id, tries=1) if v.id == appointment_id)
+    except EHRError:
+        return Appointment(id=appointment_id, slot=state.chosen_slot)
+
+
 def book(state: CallState) -> dict:
     """Book the chosen time, or move the visit being changed there."""
     slot_id, moving = state.chosen_slot.id, state.target_appointment
@@ -293,8 +306,11 @@ def book(state: CallState) -> dict:
             appointment_id = book_appointment(query, state.booking_key)
     except TimeTaken:
         return offer_times(state, state.specialty, state.search_from, gone=True)
-    # Say what the record system now holds, not what we asked for.
-    visit = next(v for v in list_appointments(state.verified_patient_id) if v.id == appointment_id)
+    except EHRError as error:
+        chosen = state.chosen_slot
+        change = f"{'moving a visit to' if moving else 'booking'} {spoken(chosen.start)} with {chosen.clinician}"
+        return system_failed(error, change)
+    visit = saved_visit(state, appointment_id)
     return {
         "awaiting": None, "candidate_slots": [], "chosen_slot": None, "booking_key": None, "unclear_count": 0,
         "target_appointment": None,

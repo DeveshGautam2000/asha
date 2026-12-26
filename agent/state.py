@@ -101,6 +101,7 @@ class CallState(BaseModel):
     upcoming: list[Appointment] = []  # the visits the patient can change
     target_appointment: Appointment | None = None  # the one being changed
     done: list[str] = []  # what Asha has finished in this call, for the handoff summary
+    unconfirmed: str | None = None  # a change that may or may not have been made, for staff to check
     handoff_reason: HandoffReason | None = None
     handoff_team: str | None = None
     handoff_summary: str | None = None  # for staff; quotes the patient, so never logged

@@ -153,7 +153,7 @@ def test_a_new_booking_after_a_change_does_not_move_the_old_visit(engine):
 
 
 @pytest.mark.parametrize("turns, method", [(["Cancel it"], "DELETE"), (["Move it", "Tue 10:00"], "PATCH")])
-def test_repeating_yes_after_a_lost_reply_is_safe(engine, epic, monkeypatch, turns, method):
+def test_a_lost_reply_is_retried_safely(engine, epic, monkeypatch, turns, method):
     state = talk(*READY, *turns)
     lost = []
 
@@ -166,9 +166,8 @@ def test_repeating_yes_after_a_lost_reply_is_safe(engine, epic, monkeypatch, tur
             return response
 
     monkeypatch.setattr(tools, "get_client", LosesFirstReply)
-    with pytest.raises(tools.EHRError):
-        take_turn(state, "Yes")
     assert take_turn(state, "Yes").asked_anything_else
+    assert lost
     assert visits(engine) == ([] if method == "DELETE" else [TUESDAY])
 
 

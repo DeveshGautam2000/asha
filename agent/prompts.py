@@ -72,8 +72,10 @@ HANDOFF_NOTES = {
     "repeated_unknown": "I'm not sure I can help with that, but they can.",
     "low_faq_confidence": "I'm not sure about that one, so a person will help.",
     "medical_question": "I can't give medical advice, but they can help.",
+    "ehr_error": "Sorry, our booking system isn't answering, so a person will help.",
     "no_suitable_time": "They can look further ahead in the diary.",
 }
+UNCONFIRMED_NOTE = "Sorry, our booking system isn't answering. I can't tell if that went through, so they will check."
 NOT_VERIFIED_NOTE = "They will see what you've told me and check who you are."
 
 EMERGENCY = "Call your local emergency number now."

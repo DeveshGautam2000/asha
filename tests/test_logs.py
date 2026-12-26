@@ -94,12 +94,10 @@ def test_no_patient_details_reach_any_log(capsys, caplog, turns):
 def test_an_outage_does_not_leak_the_patients_address(engine, client_for, monkeypatch, capsys):
     broken = client_for(engine, error_rate=1)
     monkeypatch.setattr(tools, "get_client", lambda: broken)
-    with pytest.raises(tools.EHRError) as error:
-        talk("Book a visit", MAYA)
-    assert_private(str(error.value))
+    talk("Book a visit", MAYA)
     output = capsys.readouterr().out
     assert_private(output)
-    assert json.loads(output.splitlines()[-1])["tool_calls"][0]["result"] == "EHRError"
+    assert json.loads(output.splitlines()[-1])["tool_calls"][2]["result"] == "EHRError"
 
 
 def test_a_lost_connection_does_not_leak_either(monkeypatch):

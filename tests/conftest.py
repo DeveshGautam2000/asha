@@ -34,6 +34,7 @@ def no_real_services(monkeypatch):
 
     monkeypatch.setattr("agent.llm.get_client", refuse)
     monkeypatch.setattr("agent.tools.get_client", refuse)
+    monkeypatch.setattr("agent.tools.sleep", lambda seconds: None)
     monkeypatch.setattr("agent.faq_rag.nearest", nearest_by_words)
 
 

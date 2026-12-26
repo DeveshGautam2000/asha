@@ -220,7 +220,7 @@ As a clinic, I want urgent symptoms caught at any point in the call.
 As a system, I want EHR calls to be safe to retry.
 - AC1: Tools use timeouts (3s) and up to 2 retries with backoff for 5xx / timeouts.
 - AC2: Booking calls always send an idempotency key.
-- AC3: After retries fail → apologise and hand off.
+- AC3: After retries fail → apologise and hand off. If a booking, move or cancellation may have been saved, say so to the patient and in the staff summary.
 
 **US-4.3 Logging with redaction**
 As an engineer, I want traceable logs without exposing personal data.

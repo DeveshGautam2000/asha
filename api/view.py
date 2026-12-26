@@ -70,11 +70,11 @@ def progress(state: CallState) -> CallProgress:
 
 
 def diary(state: CallState) -> Diary | None:
-    if state.diary is None or state.verified_patient_id is None:
+    if state.diary is None or state.verified_patient_id is None or state.handoff_reason == "ehr_error":
         return None
-    try:
-        week = clinician_week(state.diary.clinician_id, state.diary.week_start)
-        mine = {visit.slot.id for visit in list_appointments(state.verified_patient_id)}
+    try:  # only once, so the picture never keeps the patient waiting
+        week = clinician_week(state.diary.clinician_id, state.diary.week_start, tries=1)
+        mine = {visit.slot.id for visit in list_appointments(state.verified_patient_id, tries=1)}
     except EHRError:
         return None  # Asha's answer still stands, so don't lose it over the picture beside it.
 

@@ -22,6 +22,7 @@ from agent.nodes.greeting import greet
 from agent.nodes.handoff import hand_off, stop_for_emergency
 from agent.nodes.identity import ask_identity, check_identity
 from agent.nodes.intent import clarify, next_request, understand
+from agent.nodes.outage import or_staff
 from agent.nodes.wrap_up import (
     ask_anything_else,
     ask_what_else,
@@ -113,10 +114,10 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
         greet, understand, clarify, next_request, ask_identity, check_identity,
         ask_anything_else, ask_what_else, say_goodbye, hand_off, stop_for_emergency,
     ):
-        graph.add_node(node.__name__, traced(node.__name__, node))
+        graph.add_node(node.__name__, traced(node.__name__, or_staff(node)))
     steps = {**branches, **{answer.__name__: answer for answer in ANSWERS.values()}}
     for name, step in steps.items():
-        graph.add_node(name, traced(name, step))
+        graph.add_node(name, traced(name, or_staff(step)))
         graph.add_conditional_edges(
             name, after_branch, ["next_request", "ask_anything_else", "hand_off", "stop_for_emergency", END]
         )

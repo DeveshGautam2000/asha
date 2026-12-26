@@ -6,7 +6,7 @@ from faker import Faker
 from sqlalchemy import Engine
 from sqlmodel import Session, SQLModel, select
 
-from mock_epic.models import Patient, Practitioner, Slot, name_key
+from mock_epic.models import Appointment, Patient, Practitioner, Slot, name_key
 
 PATIENT_COUNT = 20
 SEED = 1988
@@ -74,6 +74,23 @@ def slots_for_day(clinician: Practitioner, day: date) -> list[Slot]:
     ]
 
 
+def add_mayas_visit(session: Session, today: date) -> None:
+    """Give Maya the Monday 3 PM visit from the sample conversations, once."""
+    maya = session.exec(select(Patient).where(Patient.name_key == name_key("Maya Fernandes"))).one()
+    if session.exec(select(Appointment).where(Appointment.patient_id == maya.id)).first():
+        return
+    # Monday 4 January 2027, or the next Monday once that has passed.
+    earliest = max(today, date(2027, 1, 4))
+    monday = earliest + timedelta(days=-earliest.weekday() % 7)
+    slot = session.exec(
+        select(Slot)
+        .join(Practitioner)
+        .where(Practitioner.specialty == "primary_care", Slot.start == datetime.combine(monday, time(15)))
+    ).first()
+    if slot:
+        session.add(Appointment(patient_id=maya.id, slot_id=slot.id))
+
+
 def seed(engine: Engine, today: date) -> None:
     """Create the tables and add whatever is missing. Existing rows are never changed."""
     SQLModel.metadata.create_all(engine)
@@ -91,4 +108,6 @@ def seed(engine: Engine, today: date) -> None:
                 day = today + timedelta(days=offset)
                 if (clinician.id, day) not in filled:
                     session.add_all(slots_for_day(clinician, day))
+        session.flush()
+        add_mayas_visit(session, today)
         session.commit()

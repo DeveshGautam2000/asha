@@ -14,3 +14,8 @@ engine: Engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same
 def get_session() -> Iterator[Session]:
     with Session(engine) as session:
         yield session
+
+
+def begin_write(session: Session) -> None:
+    """Take SQLite's write lock now, so nothing can change between our checks and our changes."""
+    session.connection().exec_driver_sql("BEGIN IMMEDIATE")

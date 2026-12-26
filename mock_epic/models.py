@@ -4,10 +4,12 @@ from datetime import date
 from typing import Literal
 
 from pydantic import NaiveDatetime
+from sqlalchemy import Index, text
 from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
 
 Specialty = Literal["primary_care", "orthopedics"]
 SlotStatus = Literal["free", "busy"]
+AppointmentStatus = Literal["booked", "cancelled"]
 
 
 def name_key(name: str) -> str:
@@ -73,3 +75,41 @@ class Slot(SQLModel, table=True):
     minutes: int
     status: str = "free"
     practitioner: Practitioner = Relationship()
+
+
+class AppointmentCreate(SQLModel):
+    patient_id: int
+    slot_id: int
+
+
+class AppointmentMove(SQLModel):
+    slot_id: int
+
+
+class AppointmentRead(SQLModel):
+    id: int
+    patient_id: int
+    status: AppointmentStatus
+    slot: SlotRead
+
+
+class Appointment(SQLModel, table=True):
+    # A second guard, besides the slot's own status, against booking a time twice.
+    __table_args__ = (
+        Index("one_booking_per_slot", "slot_id", unique=True, sqlite_where=text("status = 'booked'")),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    patient_id: int = Field(foreign_key="patient.id")
+    slot_id: int = Field(foreign_key="slot.id")
+    status: str = "booked"
+    slot: Slot = Relationship()
+
+
+class BookingRequest(SQLModel, table=True):
+    """The result of each booking that had an Idempotency-Key, so a repeat gets the same answer."""
+
+    key: str = Field(primary_key=True)
+    patient_id: int
+    slot_id: int
+    response: str  # AppointmentRead as JSON

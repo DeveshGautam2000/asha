@@ -1,0 +1,49 @@
+# Runs every test and practice conversation. Needs no API key: nothing here calls the AI model.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Talk tests
+            run: uv run pytest -q tests/test_talk.py
+          # Everything not run by the job above, so new test files are included without changing this.
+          - name: All other tests
+            run: uv run pytest -q --ignore=tests/test_talk.py
+          - name: Practice conversations
+            run: uv run python evals/run_evals.py --offline
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/chroma
+          key: search-model-all-MiniLM-L6-v2
+      # Without the search model, the tests that need it are skipped.
+      - name: Get the search model
+        run: uv run python -c "from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2 as Model; Model()(['hello'])"
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}

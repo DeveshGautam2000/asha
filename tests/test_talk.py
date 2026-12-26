@@ -732,3 +732,58 @@ def test_each_home_choice_opens_on_its_step(epic, no_model, need, step):
 def test_the_old_chat_address_is_gone():
     assert client.post("/chat", json={"call_id": "abc", "text": "hi"}).status_code in (404, 405)
     assert not re.search(r"/chat\b", (UI_DIR / "talk.js").read_text(encoding="utf-8"))
+
+
+# Change or cancel (A-6)
+
+CHANGE = "Change or cancel a visit"
+
+
+def cancel_in_another_tab(*pick):
+    Caller().do(CHANGE, MAYA, *pick, "Cancel it", "Yes, cancel it")
+
+
+def test_a_visit_can_move_to_the_other_doctor(caller, engine, no_model):
+    caller.do(CHANGE, MAYA, "Move it", "See later times", "See another doctor's times", "Tuesday 5 January at 9:30 AM")
+    assert (caller.line, caller.help) == (
+        "Tuesday 5 January at 9:30 AM. Move your visit here?",
+        "Dr. Priya Raman, primary care. Nothing is moved until you say yes.",
+    )
+    assert visits(engine) == ["2027-01-04T15:00"]
+    caller.do("Yes, move it")
+    assert (caller.done, caller.help, visits(engine)) == ("Your visit is moved", "With Dr. Priya Raman.", ["2027-01-05T09:30"])
+
+
+def test_moving_a_visit_that_was_cancelled_meanwhile(caller, engine, no_model):
+    caller.do(CHANGE, MAYA, "Move it", TUESDAY)
+    cancel_in_another_tab()
+    assert caller.do("Yes, move it") == "manage"
+    assert (caller.line, caller.help) == (
+        "You have no upcoming visits", "The visit you picked was already cancelled. Would you like to book one?",
+    )
+    assert (caller.ended, visits(engine)) == (False, [])
+    assert caller.do("Book a visit", "Primary care", TUESDAY, "Yes, book it") == "done"
+    assert visits(engine) == ["2027-01-05T10:00"]
+
+
+def test_the_visits_left_are_offered_when_one_was_cancelled_meanwhile(caller, engine, no_model):
+    caller.do(*BOOKED, "I need something else", CHANGE, TUESDAY, "Move it", "Thursday 7 January at 9:00 AM")
+    cancel_in_another_tab(TUESDAY)
+    assert caller.do("Yes, move it") == "manage"
+    assert caller.help == "The visit you picked was already cancelled. Monday 4 January at 3:00 PM with Dr. Lena Ortiz."
+    assert list(caller.buttons) == ["Move it", "Cancel it", "Keep it as it is"]
+    assert visits(engine) == ["2027-01-04T15:00"]
+
+
+def test_cancelling_a_visit_that_was_cancelled_meanwhile(caller, engine, no_model):
+    caller.do(CHANGE, MAYA, "Cancel it")
+    cancel_in_another_tab()
+    assert (caller.do("Yes, cancel it"), visits(engine)) == ("gone", [])
+
+
+@pytest.mark.parametrize("turns", [
+    ["Keep it as it is"], ["Cancel it", "No, keep it"], ["Move it", TUESDAY, "Choose another time"], ["Move it", "None of these work"],
+])
+def test_nothing_changes_without_a_yes(caller, engine, no_model, turns):
+    caller.do(CHANGE, MAYA, *turns)
+    assert visits(engine) == ["2027-01-04T15:00"]

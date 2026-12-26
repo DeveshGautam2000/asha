@@ -165,6 +165,24 @@ def test_a_failed_move_keeps_the_original_time(client, target, status):
     assert status_of(client, old) == "busy"
 
 
+def test_a_move_that_breaks_halfway_changes_nothing(client, monkeypatch):
+    first, second = free_slots(client)[:2]
+    visit = book(client, first).json()
+
+    class Broken:
+        @staticmethod
+        def model_validate(appointment):
+            assert appointment.slot_id == second  # both times have been changed, but not saved
+            raise RuntimeError("power cut")
+
+    with monkeypatch.context() as patched:
+        patched.setattr("mock_epic.main.AppointmentRead", Broken)
+        with pytest.raises(RuntimeError, match="power cut"):
+            client.patch(f"/Appointment/{visit['id']}", json={"slot_id": second})
+    assert (status_of(client, first), status_of(client, second)) == ("busy", "free")
+    assert [found["slot"]["id"] for found in visits(client)] == [first]
+
+
 def test_a_cancelled_visit_cannot_be_moved(client):
     old, new, _ = free_slots(client)
     url = f"/Appointment/{book(client, old).json()['id']}"

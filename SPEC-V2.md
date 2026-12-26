@@ -248,3 +248,5 @@ Where this section and the rest of the spec disagree, this section wins.
 - **Help at any time (A-5):** each emergency is added to the call's `alerts` when it happens. Going back, or asking for a
   person from the red screen, never removes it, and a later handoff summary mentions it. A-9 shows alerts to staff.
 - **"Larger text"** is on the Talk page only, as drawn. It enlarges everything below the header.
+- **Change or cancel (A-6):** with more than one upcoming visit, Asha asks which one instead of assuming the next. If a
+  visit was cancelled meanwhile, such as in another tab, Asha says so and offers the visits that are left.

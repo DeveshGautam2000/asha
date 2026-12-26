@@ -28,6 +28,7 @@ MOVE_OR_CANCEL = "Move it or cancel it?"
 MOVED = "Your visit is moved."
 CANCELLED = "Your visit is cancelled."
 VISIT_STAYS = "Okay, your visit stays as it is."
+VISIT_GONE = "The visit you picked was already cancelled."
 
 
 def offer(clinician: str, count: int, when: str) -> str:

@@ -16,7 +16,7 @@ from agent.llm import LLMError, about_last_message, ask_json
 from agent.nodes.identity import WANTS_A_PERSON
 from agent.nodes.outage import system_failed
 from agent.nodes.wrap_up import is_only_yes, plain
-from agent.state import Appointment, CallState, Message, Slot, Specialty
+from agent.state import Appointment, CallState, Message, Request, Slot, Specialty
 from agent.teams import OTHER_SPECIALTY
 from agent.times import named_times, spoken
 from agent.tools import (
@@ -334,6 +334,16 @@ def saved_visit(state: CallState, appointment_id: int) -> Appointment:
         return Appointment(id=appointment_id, slot=state.chosen_slot)
 
 
+def already_cancelled(state: CallState) -> dict:
+    """The visit was cancelled meanwhile, perhaps in another tab. Look again at the visits that are left."""
+    look_again = Request(intent="change_cancel", text="Change or cancel")
+    return {
+        "awaiting": None, "candidate_slots": [], "chosen_slot": None, "booking_key": None, "unclear_count": 0,
+        "target_appointment": None, "pending_requests": [look_again, *state.pending_requests],
+        **say(prompts.VISIT_GONE),
+    }
+
+
 def book(state: CallState) -> dict:
     """Book the chosen time, or move the visit being changed there."""
     slot_id, moving = state.chosen_slot.id, state.target_appointment
@@ -346,6 +356,8 @@ def book(state: CallState) -> dict:
     except TimeTaken:
         return offer_again(state, gone=True)
     except EHRError as error:
+        if moving and error.status == 410:
+            return already_cancelled(state)
         chosen = state.chosen_slot
         change = f"{'moving a visit to' if moving else 'booking'} {spoken(chosen.start)} with {chosen.clinician}"
         return system_failed(error, change)

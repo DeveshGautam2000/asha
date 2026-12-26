@@ -20,6 +20,9 @@ def full_state() -> CallState:
         request_text="move my visit",
         pending_requests=[Request(intent="faq", text="where do I park?")],
         unclear_count=1,
+        awaiting="identity",
+        given_name="Maya Fernandes",
+        given_birthdate="1988-03-14",
         verified_patient_id=1,
         verification_attempts=1,
         specialty="primary_care",
@@ -33,7 +36,7 @@ def full_state() -> CallState:
 
 def test_holds_everything_the_spec_lists():
     assert set(CallState.model_fields) == {
-        "call_id", "messages", "intent", "request_text", "pending_requests", "unclear_count", "verified_patient_id", "verification_attempts", "specialty",
+        "call_id", "messages", "intent", "request_text", "pending_requests", "unclear_count", "awaiting", "given_name", "given_birthdate", "verified_patient_id", "verification_attempts", "specialty",
         "candidate_slots", "chosen_slot", "target_appointment", "handoff_reason", "ended",
     }
 

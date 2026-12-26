@@ -1,6 +1,7 @@
 """The state of one call, shared by every node in the conversation graph."""
 
 import operator
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime
@@ -64,6 +65,9 @@ class CallState(BaseModel):
     request_text: str | None = None
     pending_requests: list[Request] = []  # still to handle, in order
     unclear_count: int = Field(default=0, ge=0)  # unclear messages in a row
+    awaiting: Literal["identity"] | None = None  # the question the patient's next message answers
+    given_name: str | None = None  # kept only until the patient is verified
+    given_birthdate: date | None = None
     verified_patient_id: int | None = None
     verification_attempts: int = Field(default=0, ge=0)  # failed ones
     specialty: Specialty | None = None

@@ -5,7 +5,7 @@ from agent.llm import LLMError
 from agent.nodes import intent
 from agent.nodes.intent import BUTTONS, FoundRequests, next_request
 from agent.prompts import CLARIFY_NEED, GREETING
-from agent.state import Request
+from agent.state import Message, Request
 from api.canned import CHOICES
 
 
@@ -45,7 +45,7 @@ def test_understands_the_patients_own_words(model, call, text, expected):
     assert (after.intent, after.request_text) == (expected, text)
     assert after.pending_requests == []
     assert after.handoff_reason is None
-    assert after.messages[-1].text == text
+    assert after.messages[1] == Message(role="patient", text=text)
 
 
 def test_only_the_last_line_and_the_reply_are_sent_to_the_model(model, call):

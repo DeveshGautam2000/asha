@@ -9,11 +9,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from agent.graph import start_call
-from agent.prompts import CLARIFY_NEED
+from agent.prompts import ASK_IDENTITY, CLARIFY_NEED, IDENTITY_INCOMPLETE
 from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply
 from mock_epic.seed import BUSY, CLINICIANS, FREE
 
-ASK_IDENTITY = "What is your full name and date of birth?"
 ANYTHING_ELSE = "Anything else I can help with?"
 SAMPLE_MONDAY = date(2027, 1, 4)
 MAX_CALLS = 500
@@ -216,7 +215,7 @@ class Call:
         self.failed_checks += 1
         if self.failed_checks > 1:
             return self.hand_off("I couldn't confirm who you are, so a person will help.")
-        return self.say("I need both your full name and date of birth, please.")
+        return self.say(IDENTITY_INCOMPLETE)
 
     def at_specialty(self, text: str, slot_id: str | None) -> ChatResponse:
         if re.search(r"ortho|bone|knee|joint|back", text):

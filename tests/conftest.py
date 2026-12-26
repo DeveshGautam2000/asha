@@ -11,13 +11,14 @@ from mock_epic.main import app, get_settings, get_today
 from mock_epic.seed import seed
 
 @pytest.fixture(autouse=True)
-def no_real_model(monkeypatch):
-    """Tests never call OpenRouter, even when .env has a key."""
+def no_real_services(monkeypatch):
+    """Tests never call OpenRouter or a running mock Epic, whatever .env says."""
 
     def refuse():
-        raise AssertionError("A test tried to use the real model")
+        raise AssertionError("A test tried to use a real service")
 
     monkeypatch.setattr("agent.llm.get_client", refuse)
+    monkeypatch.setattr("agent.tools.get_client", refuse)
 
 
 TODAY = date(2027, 1, 4)  # the Monday of the sample conversations

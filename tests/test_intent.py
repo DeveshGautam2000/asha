@@ -7,7 +7,7 @@ from agent.nodes.intent import BUTTONS, FoundRequests, next_request
 from agent.prompts import CLARIFY_NEED, EMERGENCY, EMERGENCY_NOTE, GREETING
 from agent.safety import is_emergency
 from agent.state import Message, Request
-from api.canned import CHOICES
+from api.view import CHOICES
 
 
 @pytest.fixture

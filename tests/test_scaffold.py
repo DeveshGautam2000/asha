@@ -31,7 +31,7 @@ def test_reset_returns_greeting():
 
 
 def test_chat_response_has_the_agreed_shape():
-    body = agent.post("/chat", json={"call_id": "abc", "text": "Hello", "slot_id": None}).json()
+    body = agent.post("/chat", json={"call_id": "abc", "text": "Book a visit", "slot_id": None}).json()
     assert set(body) == {"message", "quick_replies", "diary", "state", "tool_calls"}
     assert body["state"]["ended"] is False
 

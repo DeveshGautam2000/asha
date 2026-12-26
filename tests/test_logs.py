@@ -42,7 +42,7 @@ def test_every_turn_logs_one_line(capsys):
     greeting, booking, identity = lines(capsys)
     assert greeting["nodes"] == ["greet"]
     assert booking["nodes"] == ["understand", "next_request", "ask_identity"]
-    assert identity["nodes"] == ["check_identity", "new_appointment", "ask_anything_else"]
+    assert identity["nodes"] == ["check_identity", "new_appointment"]
     for line in (greeting, booking, identity):
         assert (line["event"], line["level"], line["call_id"]) == ("turn", "info", "call-1")
         assert isinstance(line["latency_ms"], int)
@@ -76,7 +76,7 @@ def test_a_failed_turn_is_logged_without_the_error_message(capsys, monkeypatch):
 # What is not
 
 @pytest.mark.parametrize("turns", [
-    ["Book a visit", MAYA, "No, that's all"],
+    ["Change or cancel", MAYA, "No, that's all"],
     ["Book a visit", "maya fernandes", "14/03/1988"],
     ["Book a visit", "Maya Fernandes, 1 January 1990", "Maya"],
     ["Change or cancel", "it's Maya", "call me on 555-0100, 14.03.88"],

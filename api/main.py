@@ -2,11 +2,14 @@
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
-from api import canned
+from agent.llm import LLMError
+from agent.tools import EHRError
+from api import calls
 from api.schemas import ChatRequest, ChatResponse, ResetRequest
+from api.view import show
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
@@ -20,13 +23,17 @@ def health() -> dict[str, str]:
 
 @app.post("/chat/reset")
 def reset(request: ResetRequest) -> ChatResponse:
-    return canned.start(request.call_id)
+    return show(calls.start(request.call_id))
 
 
 @app.post("/chat")
 def chat(request: ChatRequest) -> ChatResponse:
-    # Scripted until the graph in agent/ can handle a whole call.
-    return canned.reply(request.call_id, request.text, request.slot_id)
+    slot_id = int(request.slot_id) if request.slot_id else None
+    try:
+        state = calls.reply(request.call_id, request.text, slot_id)
+    except (LLMError, EHRError):
+        raise HTTPException(503, "Asha can't answer right now") from None  # already logged
+    return show(state)
 
 
 # Last, so it doesn't hide the routes above.

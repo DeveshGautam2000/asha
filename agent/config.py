@@ -1,6 +1,6 @@
 """Settings, read from environment variables and .env."""
 
-from datetime import date
+from datetime import date, datetime, time
 from functools import lru_cache
 from pathlib import Path
 
@@ -23,6 +23,10 @@ class Settings(BaseSettings):
 
     def today(self) -> date:
         return self.asha_today or date.today()
+
+    def now(self) -> datetime:
+        """Clinic time. A fixed "today" counts from midnight."""
+        return datetime.combine(self.asha_today, time()) if self.asha_today else datetime.now()
 
 
 @lru_cache

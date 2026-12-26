@@ -38,11 +38,18 @@ function make(tag, className, text) {
 
 // ---------- Conversation ----------
 
+// Stops a line from breaking inside "Tue 5 Jan" or "10:00 AM".
+function keepTogether(text) {
+  return text
+    .replace(/\b(Mon|Tue|Wed|Thu|Fri) (\d{1,2}) (?=[A-Z][a-z]{2}\b)/g, "$1\u00a0$2\u00a0")
+    .replace(/ (?=[AP]M\b)/g, "\u00a0");
+}
+
 // Lines stay in the page and only change style, so screen readers announce each one once.
 function addLine(name, text, note) {
   log.querySelector(".now")?.classList.remove("now");
   const line = make("div", name === "You" ? "line you" : "line now");
-  line.append(make("span", "name", name), make("span", "text", text.replace(/ (?=[AP]M\b)/g, "\u00a0")));
+  line.append(make("span", "name", name), make("span", "text", keepTogether(text)));
   if (note) line.append(make("p", "note", note));
   log.append(line);
   scroll.scrollTop = scroll.scrollHeight;

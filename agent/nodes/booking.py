@@ -1,0 +1,273 @@
+"""Booking a new visit: specialty, then a time, then a clear yes."""
+
+import re
+from datetime import datetime, time, timedelta
+from typing import Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict
+
+from agent import prompts
+from agent.config import get_settings
+from agent.llm import LLMError, about_last_message, ask_json
+from agent.nodes.identity import WANTS_A_PERSON
+from agent.nodes.wrap_up import is_only_yes, plain
+from agent.state import CallState, DiaryPage, Message, Slot, Specialty
+from agent.times import named_times, spoken
+from agent.tools import BookingQuery, SlotQuery, TimeTaken, book_appointment, list_appointments, search_slots
+
+MAX_OFFERED = 3
+DAYS_TO_SEARCH = 28
+
+# Specialties the patient names outright.
+NAMED = {
+    "primary_care": re.compile(r"\b(?:primary care|family doctor|family medicine|gp|general practi\w+)\b"),
+    "orthopedics": re.compile(r"\b(?:orth?op\w+|ortho)\b"),
+}
+OTHER_NAMED = re.compile(
+    r"\b(?:dermatolog\w+|cardiolog\w+|dentists?|dental|optician|ophthalmolog\w+|optometr\w+|eye doctor|skin doctor"
+    r"|heart doctor|gyna?ecolog\w+|ob ?gyn|pa?ediatric\w*|neurolog\w+|psychiatr\w+|psycholog\w+|urolog\w+|oncolog\w+"
+    r"|ent|physio\w*)\b"
+)
+BODY_PART = (
+    r"(?:knees?|back|spine|hips?|shoulders?|elbows?|wrists?|ankles?|foot|feet|hands?|fingers?|thumbs?|toes?|neck|arms?"
+    r"|legs?|bones?|joints?)"
+)
+# Looser words, trusted only as an answer to "Is this for primary care or orthopedics?"
+ANSWERS = {
+    "primary_care": re.compile(r"\b(?:primary|check ?ups?|general|family)\b"),
+    "orthopedics": re.compile(rf"\b{BODY_PART}\b"),
+}
+SOMETHING_ELSE = re.compile(r"(?:something|somewhere) else|neither|other|another specialty")
+ONLY_BODY_PART = re.compile(rf"(?:(?:its|it's|it is|my|the|left|right|both|lower|upper|or|and|{BODY_PART})\s*)+")
+NEGATED = re.compile(r"\b(?:not|dont|don't|isnt|isn't|no)\b")
+
+STOP = re.compile(
+    r"\b(?:never ?mind|forget it|(?:don't|dont|do not) (?:want to )?book|stop (?:the )?booking|cancel (?:that|this|it))\b"
+)
+NONE_FIT = re.compile(
+    r"\b(?:none|neither|any other|other times?|another (?:day|time|week)|different (?:day|time|week)|next week"
+    r"|(?:the )?week after)\b"
+)
+ONLY_NO = re.compile(r"(?:no|nope|nah)(?: thanks| thank you| sorry)?")
+SAYS_NO = re.compile(r"(?:no|nope|nah|wait|not that|don't|dont)\b")
+CONFIRMED = re.compile(
+    r"(?:(?:yes|yeah|yep|yup|sure|ok|okay|please|confirm(?:ed)?|absolutely|definitely|of course|go ahead|do it"
+    r"|book it|book that|that's (?:fine|right|correct|good|great|perfect)|that works|works for me|sounds good"
+    r"|perfect|great|lovely|thanks|thank you)\s*)+"
+)
+ONLY_THANKS = re.compile(r"(?:(?:thanks|thank you|please)\s*)+")
+
+
+# ---------- What the model answers ----------
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    emergency: bool
+
+
+class SpecialtyAnswer(Answer):
+    specialty: Literal["primary_care", "orthopedics", "other", "unclear"]
+
+
+class TimeAnswer(Answer):
+    answer: Literal["chosen", "none_fit", "stop", "unclear"]
+    number: int | None  # of the chosen time
+
+
+# ---------- Shared pieces ----------
+
+EMERGENCY = {"awaiting": None, "handoff_reason": "emergency"}
+
+
+def say(text: str, note: str | None = None) -> dict:
+    return {"messages": [Message(role="asha", text=text, note=note)]}
+
+
+def leave_booking(state: CallState) -> dict | None:
+    """Handle a patient who wants a person, or no longer wants to book."""
+    text = state.messages[-1].text
+    if WANTS_A_PERSON.search(text):
+        return {"awaiting": None, "handoff_reason": "human_requested"}
+    return stop_booking() if STOP.search(plain(text)) else None
+
+
+def stop_booking() -> dict:
+    return {
+        "awaiting": None, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0,
+        **say(prompts.NOTHING_BOOKED),
+    }
+
+
+def ask_again(state: CallState, question: str, reason: str = "repeated_unknown") -> dict:
+    """Ask once more, then pass the call to staff."""
+    if state.unclear_count:
+        return {"awaiting": None, "handoff_reason": reason}
+    return {"unclear_count": 1, **say(question)}
+
+
+# ---------- Specialty ----------
+
+def start_booking(state: CallState) -> dict:
+    update = {
+        "specialty": None, "visit_reason": None, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0,
+    }
+    request = plain(state.request_text or "")
+    named = [specialty for specialty, pattern in NAMED.items() if pattern.search(request)]
+    if OTHER_NAMED.search(request) and not named:
+        return {**update, "handoff_reason": "other_specialty"}
+    if len(named) == 1 and not NEGATED.search(request):
+        return {**update, **use_specialty(state, named[0], request)}
+    return {**update, "awaiting": "specialty", **say(prompts.ASK_SPECIALTY)}
+
+
+def use_specialty(state: CallState, specialty: Specialty, said: str) -> dict:
+    """Primary care goes straight to times. Orthopedics first asks where the problem is, unless it was just said."""
+    if specialty == "orthopedics":
+        if not re.search(rf"\b{BODY_PART}\b", said):
+            return {
+                "specialty": specialty, "awaiting": "visit_reason", "unclear_count": 0, **say(prompts.ASK_BODY_PART),
+            }
+        return {"visit_reason": said, **offer_times(state, specialty, get_settings().now())}
+    return offer_times(state, specialty, get_settings().now())
+
+
+def hear_specialty(state: CallState) -> dict:
+    if left := leave_booking(state):
+        return left
+    text = plain(state.messages[-1].text)
+    if SOMETHING_ELSE.fullmatch(text):
+        return {"awaiting": None, "handoff_reason": "other_specialty"}
+    found = [s for s in NAMED if NAMED[s].search(text) or ANSWERS[s].search(text)]
+    if len(found) == 1 and not NEGATED.search(text) and not OTHER_NAMED.search(text):
+        return use_specialty(state, found[0], text)
+    reply = ask_json(about_last_message(state, prompts.FIND_SPECIALTY), SpecialtyAnswer)
+    if reply.emergency:
+        return EMERGENCY
+    if reply.specialty == "other":
+        return {"awaiting": None, "handoff_reason": "other_specialty"}
+    if reply.specialty == "unclear":
+        return ask_again(state, prompts.ASK_SPECIALTY)
+    return use_specialty(state, reply.specialty, text)
+
+
+def hear_visit_reason(state: CallState) -> dict:
+    """Any answer will do. It is kept for staff, never logged."""
+    if left := leave_booking(state):
+        return left
+    text = state.messages[-1].text
+    if not ONLY_BODY_PART.fullmatch(plain(text)) and not SOMETHING_ELSE.fullmatch(plain(text)):
+        try:
+            if ask_json(about_last_message(state, prompts.CHECK_ORTHOPEDIC_REASON), Answer).emergency:
+                return EMERGENCY
+        except LLMError:
+            pass  # The fixed patterns have already checked it, so a busy model needn't stop the booking.
+    return {"visit_reason": text, **offer_times(state, state.specialty, get_settings().now())}
+
+
+# ---------- Times ----------
+
+def offer_times(state: CallState, specialty: Specialty, start: datetime, after: bool = False, gone: bool = False) -> dict:
+    """Offer up to three times, all in the first week that has any from `start`.
+
+    `after` is for a patient who turned down the last offer; `gone` for one whose time was just taken.
+    """
+    update = {"specialty": specialty, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0}
+    end = start.date() + timedelta(days=DAYS_TO_SEARCH)
+    slots = search_slots(SlotQuery(specialty=specialty, start=start, end=end))
+    if not slots:
+        return {**update, "awaiting": None, "handoff_reason": "no_suitable_time"}
+
+    first = slots[0]
+    monday = first.start.date() - timedelta(days=first.start.weekday())
+    offered = [slot for slot in slots if slot.start.date() < monday + timedelta(days=7)][:MAX_OFFERED]
+    when = ""
+    if after and state.diary:
+        weeks_on = (monday - state.diary.week_start).days // 7
+        when = {0: " later that week", 1: " the week after"}.get(weeks_on, f" in the week of {monday.day} {monday:%b}")
+    if gone:
+        text = prompts.TIME_TAKEN if len(offered) > 1 else prompts.TIME_TAKEN_ONE_LEFT
+    else:
+        text = prompts.offer(first.clinician, len(offered), when)
+    return {
+        **update, "awaiting": "time", "candidate_slots": offered, "search_from": start,
+        "diary": DiaryPage(clinician_id=first.clinician_id, week_start=monday), **say(text),
+    }
+
+
+def choose(slot: Slot) -> dict:
+    # A new key for each choice. If "yes" has to be sent twice, both times carry the same one.
+    return {
+        "awaiting": "confirm", "chosen_slot": slot, "booking_key": uuid4().hex, "unclear_count": 0,
+        **say(prompts.confirm_booking(spoken(slot.start))),
+    }
+
+
+def hear_time(state: CallState) -> dict:
+    slots = state.candidate_slots
+    for slot in slots:
+        if slot.id == state.picked_slot_id:
+            return choose(slot)
+    if left := leave_booking(state):
+        return left
+    text = state.messages[-1].text
+    matches = named_times(text, [slot.start for slot in slots])
+    if matches is not None:
+        if len(matches) == 1:
+            return choose(slots[matches[0]])
+        if matches:
+            return say(prompts.WHICH_TIME)
+        return ask_again(state, prompts.NOT_OPEN, "no_suitable_time")
+    if len(slots) == 1 and is_only_yes(text):
+        return choose(slots[0])
+    if NONE_FIT.search(plain(text)) or ONLY_NO.fullmatch(plain(text)):
+        return offer_later(state)
+
+    times = "\n".join(f"{number}. {spoken(slot.start)}" for number, slot in enumerate(slots, 1))
+    instructions = f"{prompts.SPECIALIST[state.specialty]}\n\n{prompts.FIND_TIME}\n{times}"
+    reply = ask_json(about_last_message(state, instructions), TimeAnswer)
+    if reply.emergency:
+        return EMERGENCY
+    if reply.answer == "chosen" and reply.number and 1 <= reply.number <= len(slots):
+        return choose(slots[reply.number - 1])
+    if reply.answer == "none_fit":
+        return offer_later(state)
+    if reply.answer == "stop":
+        return stop_booking()
+    return ask_again(state, prompts.WHICH_TIME)
+
+
+def offer_later(state: CallState) -> dict:
+    start = state.candidate_slots[-1].start + timedelta(minutes=1)
+    return offer_times(state, state.specialty, start, after=True)
+
+
+# ---------- Confirming ----------
+
+def hear_confirmation(state: CallState) -> dict:
+    if left := leave_booking(state):
+        return left
+    text = state.messages[-1].text
+    if CONFIRMED.fullmatch(plain(text)) and not ONLY_THANKS.fullmatch(plain(text)):
+        return book(state)
+    matches = named_times(text, [slot.start for slot in state.candidate_slots]) or []
+    if len(matches) == 1 and state.candidate_slots[matches[0]] != state.chosen_slot:
+        return choose(state.candidate_slots[matches[0]])
+    if SAYS_NO.match(plain(text)):
+        return offer_times(state, state.specialty, state.search_from)
+    return ask_again(state, prompts.YES_OR_NO)
+
+
+def book(state: CallState) -> dict:
+    query = BookingQuery(patient_id=state.verified_patient_id, slot_id=state.chosen_slot.id)
+    try:
+        appointment_id = book_appointment(query, state.booking_key)
+    except TimeTaken:
+        return offer_times(state, state.specialty, state.search_from, gone=True)
+    # Say what the record system now holds, not what we asked for.
+    visit = next(v for v in list_appointments(state.verified_patient_id) if v.id == appointment_id)
+    return {
+        "awaiting": None, "candidate_slots": [], "chosen_slot": None, "booking_key": None, "unclear_count": 0,
+        **say(prompts.see_you(spoken(visit.slot.start)), prompts.BOOKED),
+    }

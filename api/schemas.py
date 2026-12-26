@@ -12,7 +12,7 @@ class ResetRequest(BaseModel):
 class ChatRequest(BaseModel):
     call_id: str = Field(min_length=1)
     text: str = Field(min_length=1)
-    slot_id: str | None = None
+    slot_id: str | None = Field(default=None, pattern=r"^\d{1,9}$")
 
 
 class Message(BaseModel):

@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict
 
-from agent.llm import ask_json
+from agent.llm import about_last_message, ask_json
 from agent.prompts import CLARIFY_NEED, FIND_REQUESTS
 from agent.state import CallState, Intent, Message, Request
 
@@ -29,12 +29,7 @@ def find_requests(state: CallState) -> FoundRequests:
     text = state.messages[-1].text
     if intent := BUTTONS.get(" ".join(text.lower().split())):
         return FoundRequests(emergency=False, requests=[Request(intent=intent, text=text)])
-    messages = [{"role": "system", "content": FIND_REQUESTS}]
-    # Asha's last line gives short replies their meaning. Nothing older is sent.
-    if len(state.messages) > 1:
-        messages.append({"role": "assistant", "content": state.messages[-2].text})
-    messages.append({"role": "user", "content": text})
-    return ask_json(messages, FoundRequests)
+    return ask_json(about_last_message(state, FIND_REQUESTS), FoundRequests)
 
 
 def understand(state: CallState) -> dict:

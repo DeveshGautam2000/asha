@@ -1,6 +1,7 @@
 """Typed tools for the patient record system. Nothing else in the agent talks to it."""
 
-from datetime import date
+from datetime import date, datetime
+from typing import Literal
 from functools import lru_cache
 
 import httpx
@@ -8,12 +9,21 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from agent.config import get_settings
 from agent.logs import tool_call
+from agent.state import Appointment, Slot, Specialty
 
 TIMEOUT_SECONDS = 3
 
 
 class EHRError(Exception):
     """The patient record system failed. The message never includes the web address, which can name the patient."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+class TimeTaken(Exception):
+    """Someone else booked that time first."""
 
 
 class PatientQuery(BaseModel):
@@ -35,15 +45,15 @@ def get_client() -> httpx.Client:
 
 
 def request(method: str, path: str, **details) -> httpx.Response:
-    problem = None
+    problem = status = None
     try:
         response = get_client().request(method, path, **details)
         if response.is_success:
             return response
-        problem = str(response.status_code)
+        problem = status = response.status_code
     except httpx.HTTPError as error:
         problem = type(error).__name__
-    raise EHRError(f"{method} {path}: {problem}")
+    raise EHRError(f"{method} {path}: {problem}", status)
 
 
 def find_patient(query: PatientQuery) -> PatientMatch | None:
@@ -52,3 +62,94 @@ def find_patient(query: PatientQuery) -> PatientMatch | None:
         matches = TypeAdapter(list[PatientMatch]).validate_json(response.content)
         call.result = "1 match" if matches else "no match"
         return matches[0] if matches else None
+
+
+# ---------- Times and visits ----------
+
+class SlotQuery(BaseModel):
+    specialty: Specialty
+    start: datetime
+    end: date
+
+
+class BookingQuery(BaseModel):
+    patient_id: int
+    slot_id: int
+
+
+class Clinician(BaseModel):
+    id: int
+    name: str
+    specialty: Specialty
+
+
+class EpicSlot(BaseModel):
+    id: int
+    start: datetime
+    minutes: int
+    practitioner: Clinician
+
+    def to_slot(self) -> Slot:
+        clinician = self.practitioner
+        return Slot(
+            id=self.id, start=self.start, minutes=self.minutes,
+            clinician=clinician.name, clinician_id=clinician.id, specialty=clinician.specialty,
+        )
+
+
+class EpicAppointment(BaseModel):
+    id: int
+    slot: EpicSlot
+
+
+class Block(BaseModel):
+    id: int
+    start: datetime
+    minutes: int
+    status: Literal["free", "busy"]
+
+
+class Week(BaseModel):
+    practitioner: Clinician
+    week_start: date
+    blocks: list[Block]
+
+
+def search_slots(query: SlotQuery) -> list[Slot]:
+    """The next open times, earliest first."""
+    with tool_call("search_slots") as call:
+        response = request("GET", "/Slot", params=query.model_dump(mode="json"))
+        slots = [slot.to_slot() for slot in TypeAdapter(list[EpicSlot]).validate_json(response.content)]
+        call.result = f"{len(slots)} open time{'' if len(slots) == 1 else 's'}"
+        return slots
+
+
+def book_appointment(query: BookingQuery, key: str) -> int:
+    """Book a time and return the visit's id. The same key never books twice."""
+    with tool_call("book_appointment") as call:
+        try:
+            response = request("POST", "/Appointment", json=query.model_dump(), headers={"Idempotency-Key": key})
+        except EHRError as error:
+            if error.status != 409:
+                raise
+            call.result = "Time already taken"
+        else:
+            call.result = "Confirmed"
+            return EpicAppointment.model_validate_json(response.content).id
+    raise TimeTaken
+
+
+def list_appointments(patient_id: int) -> list[Appointment]:
+    """A patient's upcoming visits, earliest first."""
+    with tool_call("list_appointments") as call:
+        response = request("GET", "/Appointment", params={"patient": patient_id})
+        found = TypeAdapter(list[EpicAppointment]).validate_json(response.content)
+        call.result = f"{len(found)} upcoming" if found else "None found"
+        return [Appointment(id=visit.id, slot=visit.slot.to_slot()) for visit in found]
+
+
+def clinician_week(clinician_id: int, week_start: date) -> Week:
+    """All of a clinician's times in one week. It never says who has a taken one."""
+    with tool_call("clinician_week"):
+        response = request("GET", f"/Practitioner/{clinician_id}/week", params={"start": week_start.isoformat()})
+        return Week.model_validate_json(response.content)

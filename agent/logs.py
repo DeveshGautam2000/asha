@@ -19,6 +19,7 @@ import structlog
 
 from agent.personal_details import DATE_FORMATS, to_date
 from agent.state import CallState
+from agent.state import ToolCall as ToolCallRecord
 
 HIDDEN = "[hidden]"
 PRIVATE_KEYS = {
@@ -40,7 +41,7 @@ class Turn:
 
 @dataclass
 class ToolCall:
-    result: str = "ok"
+    result: str | None = "ok"  # None leaves the call out of the log
 
 
 current_turn: ContextVar[Turn | None] = ContextVar("current_turn", default=None)
@@ -125,19 +126,25 @@ def tool_call(tool: str) -> Iterator[ToolCall]:
         call.result = type(error).__name__
         raise
     finally:
-        if turn := current_turn.get():
+        if (turn := current_turn.get()) and call.result is not None:
             latency_ms = round((perf_counter() - started) * 1000)
             turn.tool_calls.append({"tool": tool, "result": call.result, "latency_ms": latency_ms})
 
 
 @contextmanager
 def log_turn(state: CallState, names: set[str]) -> Iterator[Callable[[CallState], None]]:
-    """Log one line for the turn, whether it works or fails. Call the yielded function with the new state."""
+    """Log one line for the turn, whether it works or fails.
+
+    Call the yielded function with the new state. It also adds the turn's tool calls to that state.
+    """
     turn, started, after = Turn(names=names), perf_counter(), state
     token = current_turn.set(turn)
 
     def finish(new_state: CallState) -> None:
         nonlocal after
+        new_state.tool_calls = [
+            ToolCallRecord(name=c["tool"], result=c["result"], latency_ms=c["latency_ms"]) for c in turn.tool_calls
+        ]
         after = new_state
 
     def details() -> dict[str, Any]:

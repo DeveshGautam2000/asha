@@ -50,7 +50,7 @@ def test_a_match_verifies_the_patient(lookups):
     assert state.verified_patient_id == 1
     assert state.intent == "new_appointment"
     assert state.verification_attempts == 0
-    assert (state.awaiting, state.given_name, state.given_birthdate) == (None, None, None)
+    assert (state.awaiting, state.given_name, state.given_birthdate) == ("specialty", None, None)
 
 
 def test_name_and_date_can_come_in_two_messages(lookups):
@@ -104,7 +104,7 @@ def test_the_agent_only_receives_the_patient_id(client, monkeypatch):
 
 
 def test_a_verified_patient_is_not_asked_again(lookups):
-    state = talk("Book a visit", MAYA, "Change or cancel")
+    state = talk("Change or cancel", MAYA, "Change or cancel")
     assert state.intent == "change_cancel"
     assert state.verified_patient_id == 1
     assert [message.text for message in state.messages].count(ASK_IDENTITY) == 1
@@ -127,9 +127,9 @@ def test_can_ask_for_a_person_instead(lookups, text):
 
 
 def test_other_requests_stay_queued_while_checking(lookups, monkeypatch):
-    found = {"emergency": False, "requests": [{"intent": "new_appointment", "text": "book"}, {"intent": "faq", "text": "parking"}]}
+    found = {"emergency": False, "requests": [{"intent": "change_cancel", "text": "move"}, {"intent": "faq", "text": "parking"}]}
     monkeypatch.setattr(intent, "ask_json", lambda messages, answer: answer.model_validate(found))
-    state = talk("book, and parking?")
+    state = talk("move my visit, and parking?")
     assert [request.intent for request in state.pending_requests] == ["faq"]
     state = talk(MAYA, state=state)
     assert (state.verified_patient_id, state.intent, state.pending_requests) == (1, "faq", [])

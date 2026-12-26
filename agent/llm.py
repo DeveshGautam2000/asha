@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 from agent.config import get_settings
 from agent.logs import tool_call
+from agent.state import CallState
 
 TIMEOUT_SECONDS = 20  # for one model
 TOTAL_SECONDS = 50  # for all of them together; the chat page gives up after 60
@@ -28,6 +29,15 @@ def get_client() -> OpenAI:
         timeout=TIMEOUT_SECONDS,
         max_retries=0,  # we try the backup models instead
     )
+
+
+def about_last_message(state: CallState, instructions: str) -> list[dict[str, str]]:
+    """What to send the model: only the patient's last message, and Asha's line before it for context."""
+    messages = [{"role": "system", "content": instructions}]
+    if len(state.messages) > 1:
+        messages.append({"role": "assistant", "content": state.messages[-2].text})
+    messages.append({"role": "user", "content": state.messages[-1].text})
+    return messages
 
 
 def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T:

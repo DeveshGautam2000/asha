@@ -41,12 +41,28 @@ class Slot(BaseModel):
     start: NaiveDatetime  # clinic local time
     minutes: int
     clinician: str
+    clinician_id: int
     specialty: Specialty
 
 
 class Appointment(BaseModel):
     id: int
     slot: Slot
+
+
+class DiaryPage(BaseModel):
+    """The clinician and week the diary is open at."""
+
+    clinician_id: int
+    week_start: date  # a Monday
+
+
+class ToolCall(BaseModel):
+    """For the agent log. The result never includes personal details."""
+
+    name: str
+    result: str
+    latency_ms: int
 
 
 class CallState(BaseModel):
@@ -65,18 +81,25 @@ class CallState(BaseModel):
     request_text: str | None = None
     pending_requests: list[Request] = []  # still to handle, in order
     unclear_count: int = Field(default=0, ge=0)  # unclear messages in a row
-    awaiting: Literal["identity"] | None = None  # the question the patient's next message answers
+    # The question the patient's next message answers
+    awaiting: Literal["identity", "specialty", "visit_reason", "time", "confirm"] | None = None
     given_name: str | None = None  # kept only until the patient is verified
     given_birthdate: date | None = None
     verified_patient_id: int | None = None
     verification_attempts: int = Field(default=0, ge=0)  # failed ones
     specialty: Specialty | None = None
-    candidate_slots: list[Slot] = []
+    visit_reason: str | None = None  # in the patient's words, so never logged
+    candidate_slots: list[Slot] = []  # the times on offer
+    search_from: NaiveDatetime | None = None  # where the search for those began
+    picked_slot_id: int | None = None  # the time selected on the page this turn
     chosen_slot: Slot | None = None
+    booking_key: str | None = None  # stops one "yes" from booking twice
+    diary: DiaryPage | None = None
     target_appointment: Appointment | None = None
     handoff_reason: HandoffReason | None = None
     asked_anything_else: bool = False  # since the last request was finished
     ended: bool = False
+    tool_calls: list[ToolCall] = []  # during the last turn
 
     @model_validator(mode="after")
     def ask_before_ending(self) -> "CallState":

@@ -65,3 +65,13 @@ def client_for():
 @pytest.fixture
 def client(engine, client_for):
     return client_for(engine)
+
+
+@pytest.fixture
+def epic(client, monkeypatch):
+    """Connect the agent to the test mock Epic, on the Monday of the sample conversations."""
+    monkeypatch.setenv("ASHA_TODAY", TODAY.isoformat())
+    get_settings.cache_clear()
+    monkeypatch.setattr("agent.tools.get_client", lambda: client)
+    yield client
+    get_settings.cache_clear()

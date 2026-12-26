@@ -40,7 +40,7 @@ def talk(*turns, state=None):
 def test_every_route_to_staff_says_so_and_ends_the_call(turns, reason):
     state = talk(*turns)
     assert state.handoff_reason == reason
-    assert state.messages[-1].text == HANDOFF == "Connecting you to staff."
+    assert state.messages[-1].text == HANDOFF == "Connecting you to the front desk."
     assert [message.text for message in state.messages].count(HANDOFF) == 1
     assert state.ended
     assert state.awaiting is None

@@ -9,11 +9,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from agent.graph import start_call
-from agent.prompts import ASK_IDENTITY, CLARIFY_NEED, IDENTITY_INCOMPLETE
+from agent.prompts import ANYTHING_ELSE, ASK_IDENTITY, CLARIFY_NEED, GOODBYE, IDENTITY_INCOMPLETE, WHAT_ELSE
 from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply
 from mock_epic.seed import BUSY, CLINICIANS, FREE
 
-ANYTHING_ELSE = "Anything else I can help with?"
 SAMPLE_MONDAY = date(2027, 1, 4)
 MAX_CALLS = 500
 
@@ -202,10 +201,10 @@ class Call:
     def at_anything_else(self, text: str, slot_id: str | None) -> ChatResponse:
         if NO.match(text):
             self.step = "ended"
-            return self.say("Thanks for calling. Take care.")
+            return self.say(GOODBYE)
         if YES.fullmatch(text):
             self.step = "need"
-            return self.say("What else do you need?")
+            return self.say(WHAT_ELSE)
         return self.at_need(text, slot_id)
 
     def at_identity(self, text: str, slot_id: str | None) -> ChatResponse:

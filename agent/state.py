@@ -4,7 +4,7 @@ import operator
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime
+from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, model_validator
 
 Intent = Literal["new_appointment", "change_cancel", "faq", "human", "unknown"]
 Specialty = Literal["primary_care", "orthopedics"]
@@ -75,4 +75,12 @@ class CallState(BaseModel):
     chosen_slot: Slot | None = None
     target_appointment: Appointment | None = None
     handoff_reason: HandoffReason | None = None
+    asked_anything_else: bool = False  # since the last request was finished
     ended: bool = False
+
+    @model_validator(mode="after")
+    def ask_before_ending(self) -> "CallState":
+        """Only a handoff may end a call without asking if anything else is needed."""
+        if self.ended and not (self.asked_anything_else or self.handoff_reason):
+            raise ValueError("The call can't end before asking if anything else is needed")
+        return self

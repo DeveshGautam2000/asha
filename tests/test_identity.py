@@ -41,6 +41,7 @@ def test_asks_who_the_patient_is_before_anything_about_visits(lookups, button):
 def test_questions_do_not_need_identity(lookups):
     state = talk("Where do I park?")
     assert state.awaiting is None
+    assert state.asked_anything_else
     assert all(message.text != ASK_IDENTITY for message in state.messages)
 
 
@@ -128,9 +129,10 @@ def test_can_ask_for_a_person_instead(lookups, text):
 def test_other_requests_stay_queued_while_checking(lookups, monkeypatch):
     found = {"requests": [{"intent": "new_appointment", "text": "book"}, {"intent": "faq", "text": "parking"}]}
     monkeypatch.setattr(intent, "ask_json", lambda messages, answer: answer.model_validate(found))
-    state = talk("book, and parking?", MAYA)
-    assert state.verified_patient_id == 1
+    state = talk("book, and parking?")
     assert [request.intent for request in state.pending_requests] == ["faq"]
+    state = talk(MAYA, state=state)
+    assert (state.verified_patient_id, state.intent, state.pending_requests) == (1, "faq", [])
 
 
 def test_an_outage_does_not_count_as_a_failed_attempt(engine, client_for, monkeypatch):

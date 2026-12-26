@@ -8,6 +8,11 @@ ASK_IDENTITY = "What is your full name and date of birth?"
 IDENTITY_INCOMPLETE = "I need both your full name and date of birth, please."
 IDENTITY_NOT_FOUND = "I couldn't find a match. Please give me your full name and date of birth again."
 
+ANYTHING_ELSE = "Anything else I can help with?"
+WHAT_ELSE = "What else do you need?"
+GOODBYE = "Thanks for calling. Take care."
+NOT_BUILT_YET = "Sorry, I can't do that yet."
+
 # Instructions for the model, never shown to the patient.
 FIND_REQUESTS = """\
 You sort messages sent to a clinic's scheduling assistant. List every request in the patient's latest message, \

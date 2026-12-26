@@ -37,7 +37,7 @@ def full_state() -> CallState:
 def test_holds_everything_the_spec_lists():
     assert set(CallState.model_fields) == {
         "call_id", "messages", "intent", "request_text", "pending_requests", "unclear_count", "awaiting", "given_name", "given_birthdate", "verified_patient_id", "verification_attempts", "specialty",
-        "candidate_slots", "chosen_slot", "target_appointment", "handoff_reason", "ended",
+        "candidate_slots", "chosen_slot", "target_appointment", "handoff_reason", "asked_anything_else", "ended",
     }
 
 
@@ -83,6 +83,15 @@ def test_changing_a_field_is_checked_too():
         state.intent = "weather"
 
 
+def test_a_call_cannot_end_without_asking_if_anything_else_is_needed():
+    with pytest.raises(ValidationError, match="anything else"):
+        CallState(call_id="abc", ended=True)
+    with pytest.raises(ValidationError, match="anything else"):
+        CallState(call_id="abc").ended = True
+    assert CallState(call_id="abc", ended=True, asked_anything_else=True).ended
+    assert CallState(call_id="abc", ended=True, handoff_reason="emergency").ended
+
+
 def test_langgraph_nodes_share_the_state():
     def understand(state: CallState) -> dict:
         assert state.messages[-1].text == "Book a visit"
@@ -90,7 +99,8 @@ def test_langgraph_nodes_share_the_state():
 
     def finish(state: CallState) -> dict:
         assert state.intent == "new_appointment"
-        return {"chosen_slot": SLOT, "messages": [Message(role="asha", text="Goodbye.")], "ended": True}
+        return {"chosen_slot": SLOT, "messages": [Message(role="asha", text="Goodbye.")],
+                "asked_anything_else": True, "ended": True}
 
     graph = StateGraph(CallState)
     graph.add_node("understand", understand)

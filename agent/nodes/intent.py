@@ -51,7 +51,10 @@ def understand(state: CallState) -> dict:
 def next_request(state: CallState) -> dict:
     """Take the next request from the queue."""
     request, *rest = state.pending_requests
-    update = {"intent": request.intent, "request_text": request.text, "pending_requests": rest}
+    update = {
+        "intent": request.intent, "request_text": request.text, "pending_requests": rest,
+        "asked_anything_else": False,
+    }
     if request.intent == "human":
         update["handoff_reason"] = "human_requested"
     return update

@@ -3,50 +3,90 @@
 The graph runs once per patient turn, and stops when it is the patient's turn again.
 """
 
-from typing import Literal
+from collections.abc import Callable
 
 from langgraph.graph import END, START, StateGraph
 
 from agent.nodes.greeting import greet
 from agent.nodes.identity import ask_identity, check_identity
 from agent.nodes.intent import clarify, next_request, understand
+from agent.nodes.wrap_up import (
+    ask_anything_else,
+    ask_what_else,
+    is_closing,
+    is_only_yes,
+    not_built_yet,
+    say_goodbye,
+)
 from agent.state import CallState, Message
 
+# What handles each kind of request. Epic 3 replaces the stand-ins.
+BRANCHES: dict[str, Callable[[CallState], dict]] = {
+    "new_appointment": not_built_yet,
+    "change_cancel": not_built_yet,
+    "faq": not_built_yet,
+}
+NEEDS_IDENTITY = ("new_appointment", "change_cancel")
 
-def first_step(state: CallState) -> Literal["greet", "check_identity", "understand"]:
+
+def first_step(state: CallState) -> str:
     if not state.messages:
         return "greet"
-    return "check_identity" if state.awaiting == "identity" else "understand"
+    if state.awaiting == "identity":
+        return "check_identity"
+    if state.asked_anything_else:
+        text = state.messages[-1].text
+        if is_closing(text):
+            return "say_goodbye"
+        if is_only_yes(text):
+            return "ask_what_else"
+    return "understand"
 
 
-def after_understand(state: CallState) -> Literal["next_request", "clarify", "__end__"]:
+def after_understand(state: CallState) -> str:
     if state.pending_requests:
         return "next_request"
     return END if state.handoff_reason else "clarify"  # US-2.6 adds the handoff
 
 
-def after_next_request(state: CallState) -> Literal["ask_identity", "__end__"]:
-    about_visits = state.intent in ("new_appointment", "change_cancel")
-    if about_visits and state.verified_patient_id is None:
+def after_next_request(state: CallState) -> str:
+    if state.handoff_reason:
+        return END
+    if state.intent in NEEDS_IDENTITY and state.verified_patient_id is None:
         return "ask_identity"
-    return END  # Epic 3 adds the branches
+    return state.intent
 
 
-def build_graph():
+def after_check_identity(state: CallState) -> str:
+    return END if state.verified_patient_id is None else state.intent
+
+
+def after_branch(state: CallState) -> str:
+    """A branch is finished unless it handed off or asked the patient something."""
+    if state.handoff_reason or state.awaiting:
+        return END
+    return "next_request" if state.pending_requests else "ask_anything_else"
+
+
+def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
     graph = StateGraph(CallState)
-    graph.add_node("greet", greet)
-    graph.add_node("understand", understand)
-    graph.add_node("clarify", clarify)
-    graph.add_node("next_request", next_request)
-    graph.add_node("ask_identity", ask_identity)
-    graph.add_node("check_identity", check_identity)
-    graph.add_conditional_edges(START, first_step)
-    graph.add_edge("greet", END)
-    graph.add_conditional_edges("understand", after_understand)
-    graph.add_edge("clarify", END)
-    graph.add_conditional_edges("next_request", after_next_request)
-    graph.add_edge("ask_identity", END)
-    graph.add_edge("check_identity", END)  # Epic 3 adds the branches
+    for node in (
+        greet, understand, clarify, next_request, ask_identity, check_identity,
+        ask_anything_else, ask_what_else, say_goodbye,
+    ):
+        graph.add_node(node.__name__, node)
+    for intent, branch in branches.items():
+        graph.add_node(intent, branch)
+        graph.add_conditional_edges(intent, after_branch, ["next_request", "ask_anything_else", END])
+
+    graph.add_conditional_edges(
+        START, first_step, ["greet", "check_identity", "say_goodbye", "ask_what_else", "understand"]
+    )
+    graph.add_conditional_edges("understand", after_understand, ["next_request", "clarify", END])
+    graph.add_conditional_edges("next_request", after_next_request, ["ask_identity", *branches, END])
+    graph.add_conditional_edges("check_identity", after_check_identity, [*branches, END])
+    for node in ("greet", "clarify", "ask_identity", "ask_anything_else", "ask_what_else", "say_goodbye"):
+        graph.add_edge(node, END)
     return graph.compile()
 
 
@@ -58,7 +98,9 @@ def start_call(call_id: str) -> CallState:
     return CallState.model_validate(graph.invoke(CallState(call_id=call_id)))
 
 
-def take_turn(state: CallState, text: str) -> CallState:
+def take_turn(state: CallState, text: str, graph=graph) -> CallState:
     """Return the call after the patient says something. `state` itself is left as it was."""
+    if state.ended:
+        return state
     said = Message(role="patient", text=text)
     return CallState.model_validate(graph.invoke(state.model_copy(update={"messages": [*state.messages, said]})))

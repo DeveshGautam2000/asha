@@ -1,7 +1,10 @@
-"""Booking a new visit: specialty, then a time, then a clear yes."""
+"""Booking a new visit: specialty, then a time, then a clear yes.
+
+Moving a visit (changing.py) uses the same steps from the time onwards, with `target_appointment` set.
+"""
 
 import re
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Literal
 from uuid import uuid4
 
@@ -12,9 +15,18 @@ from agent.config import get_settings
 from agent.llm import LLMError, about_last_message, ask_json
 from agent.nodes.identity import WANTS_A_PERSON
 from agent.nodes.wrap_up import is_only_yes, plain
-from agent.state import CallState, DiaryPage, Message, Slot, Specialty
+from agent.state import Appointment, CallState, DiaryPage, Message, Slot, Specialty
 from agent.times import named_times, spoken
-from agent.tools import BookingQuery, SlotQuery, TimeTaken, book_appointment, list_appointments, search_slots
+from agent.tools import (
+    BookingQuery,
+    MoveQuery,
+    SlotQuery,
+    TimeTaken,
+    book_appointment,
+    list_appointments,
+    reschedule,
+    search_slots,
+)
 
 MAX_OFFERED = 3
 DAYS_TO_SEARCH = 28
@@ -45,6 +57,7 @@ NEGATED = re.compile(r"\b(?:not|dont|don't|isnt|isn't|no)\b")
 STOP = re.compile(
     r"\b(?:never ?mind|forget it|(?:don't|dont|do not) (?:want to )?book|stop (?:the )?booking|cancel (?:that|this|it))\b"
 )
+CANCEL = re.compile(r"\bcancel\w*\b")
 NONE_FIT = re.compile(
     r"\b(?:none|neither|any other|other times?|another (?:day|time|week)|different (?:day|time|week)|next week"
     r"|(?:the )?week after)\b"
@@ -85,18 +98,32 @@ def say(text: str, note: str | None = None) -> dict:
     return {"messages": [Message(role="asha", text=text, note=note)]}
 
 
+def monday_of(when: datetime) -> date:
+    return when.date() - timedelta(days=when.weekday())
+
+
 def leave_booking(state: CallState) -> dict | None:
     """Handle a patient who wants a person, or no longer wants to book."""
     text = state.messages[-1].text
     if WANTS_A_PERSON.search(text):
         return {"awaiting": None, "handoff_reason": "human_requested"}
-    return stop_booking() if STOP.search(plain(text)) else None
+    visit = state.target_appointment
+    if visit and CANCEL.search(plain(text)) and not NEGATED.search(plain(text)):
+        return confirm_cancel(visit)  # while moving a visit, "cancel it" means the visit
+    return stop_booking(state) if STOP.search(plain(text)) else None
 
 
-def stop_booking() -> dict:
+def stop_booking(state: CallState) -> dict:
     return {
-        "awaiting": None, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0,
-        **say(prompts.NOTHING_BOOKED),
+        "awaiting": None, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0, "target_appointment": None,
+        **say(prompts.VISIT_STAYS if state.target_appointment else prompts.NOTHING_BOOKED),
+    }
+
+
+def confirm_cancel(visit: Appointment) -> dict:
+    return {
+        "awaiting": "confirm_cancel", "target_appointment": visit, "candidate_slots": [], "chosen_slot": None,
+        "unclear_count": 0, **say(prompts.confirm_cancelling(spoken(visit.slot.start))),
     }
 
 
@@ -111,7 +138,7 @@ def ask_again(state: CallState, question: str, reason: str = "repeated_unknown")
 
 def start_booking(state: CallState) -> dict:
     update = {
-        "specialty": None, "visit_reason": None, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0,
+        "specialty": None, "visit_reason": None, "target_appointment": None, "candidate_slots": [], "chosen_slot": None, "unclear_count": 0,
     }
     request = plain(state.request_text or "")
     named = [specialty for specialty, pattern in NAMED.items() if pattern.search(request)]
@@ -180,7 +207,7 @@ def offer_times(state: CallState, specialty: Specialty, start: datetime, after: 
         return {**update, "awaiting": None, "handoff_reason": "no_suitable_time"}
 
     first = slots[0]
-    monday = first.start.date() - timedelta(days=first.start.weekday())
+    monday = monday_of(first.start)
     offered = [slot for slot in slots if slot.start.date() < monday + timedelta(days=7)][:MAX_OFFERED]
     when = ""
     if after and state.diary:
@@ -196,11 +223,11 @@ def offer_times(state: CallState, specialty: Specialty, start: datetime, after: 
     }
 
 
-def choose(slot: Slot) -> dict:
+def choose(state: CallState, slot: Slot) -> dict:
     # A new key for each choice. If "yes" has to be sent twice, both times carry the same one.
     return {
         "awaiting": "confirm", "chosen_slot": slot, "booking_key": uuid4().hex, "unclear_count": 0,
-        **say(prompts.confirm_booking(spoken(slot.start))),
+        **say((prompts.confirm_moving if state.target_appointment else prompts.confirm_booking)(spoken(slot.start))),
     }
 
 
@@ -208,19 +235,19 @@ def hear_time(state: CallState) -> dict:
     slots = state.candidate_slots
     for slot in slots:
         if slot.id == state.picked_slot_id:
-            return choose(slot)
+            return choose(state, slot)
     if left := leave_booking(state):
         return left
     text = state.messages[-1].text
     matches = named_times(text, [slot.start for slot in slots])
     if matches is not None:
         if len(matches) == 1:
-            return choose(slots[matches[0]])
+            return choose(state, slots[matches[0]])
         if matches:
             return say(prompts.WHICH_TIME)
         return ask_again(state, prompts.NOT_OPEN, "no_suitable_time")
     if len(slots) == 1 and is_only_yes(text):
-        return choose(slots[0])
+        return choose(state, slots[0])
     if NONE_FIT.search(plain(text)) or ONLY_NO.fullmatch(plain(text)):
         return offer_later(state)
 
@@ -230,11 +257,11 @@ def hear_time(state: CallState) -> dict:
     if reply.emergency:
         return EMERGENCY
     if reply.answer == "chosen" and reply.number and 1 <= reply.number <= len(slots):
-        return choose(slots[reply.number - 1])
+        return choose(state, slots[reply.number - 1])
     if reply.answer == "none_fit":
         return offer_later(state)
     if reply.answer == "stop":
-        return stop_booking()
+        return stop_booking(state)
     return ask_again(state, prompts.WHICH_TIME)
 
 
@@ -253,21 +280,27 @@ def hear_confirmation(state: CallState) -> dict:
         return book(state)
     matches = named_times(text, [slot.start for slot in state.candidate_slots]) or []
     if len(matches) == 1 and state.candidate_slots[matches[0]] != state.chosen_slot:
-        return choose(state.candidate_slots[matches[0]])
+        return choose(state, state.candidate_slots[matches[0]])
     if SAYS_NO.match(plain(text)):
         return offer_times(state, state.specialty, state.search_from)
     return ask_again(state, prompts.YES_OR_NO)
 
 
 def book(state: CallState) -> dict:
-    query = BookingQuery(patient_id=state.verified_patient_id, slot_id=state.chosen_slot.id)
+    """Book the chosen time, or move the visit being changed there."""
+    slot_id, moving = state.chosen_slot.id, state.target_appointment
     try:
-        appointment_id = book_appointment(query, state.booking_key)
+        if moving:
+            appointment_id = reschedule(MoveQuery(appointment_id=moving.id, slot_id=slot_id))
+        else:
+            query = BookingQuery(patient_id=state.verified_patient_id, slot_id=slot_id)
+            appointment_id = book_appointment(query, state.booking_key)
     except TimeTaken:
         return offer_times(state, state.specialty, state.search_from, gone=True)
     # Say what the record system now holds, not what we asked for.
     visit = next(v for v in list_appointments(state.verified_patient_id) if v.id == appointment_id)
     return {
         "awaiting": None, "candidate_slots": [], "chosen_slot": None, "booking_key": None, "unclear_count": 0,
-        **say(prompts.see_you(spoken(visit.slot.start)), prompts.BOOKED),
+        "target_appointment": None,
+        **say(prompts.see_you(spoken(visit.slot.start)), prompts.MOVED if moving else prompts.BOOKED),
     }

@@ -2,7 +2,7 @@
 
 from agent.prompts import ANYTHING_ELSE
 from agent.state import CallState
-from agent.times import short
+from agent.times import dated, short
 from agent.tools import EHRError, clinician_week, list_appointments
 from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply, ToolCall
 
@@ -12,9 +12,16 @@ CHOICES = {
     "specialty": ["Primary care", "Orthopedics", "Something else"],
     "visit_reason": ["Knee", "Back", "Shoulder", "Somewhere else"],
     "confirm": ["Yes", "No"],
+    "change": ["Move it", "Cancel it"],
+    "confirm_cancel": ["Yes", "No"],
+    "book_instead": ["Yes", "No"],
     "anything_else": ["No, that's all", "Book a visit", "Change or cancel", "What should I bring?"],
 }
-STEPS = {"visit_reason": "specialty", "time": "choose_time"}  # the rest have the same name on the page
+# The rest have the same name on the page.
+STEPS = {
+    "visit_reason": "specialty", "time": "choose_time", "which_visit": "find_visit", "change": "change_visit",
+    "confirm_cancel": "confirm", "book_instead": "anything_else",
+}
 
 
 def message(state: CallState) -> Message:
@@ -40,6 +47,8 @@ def quick_replies(state: CallState) -> list[QuickReply]:
     if state.awaiting == "time":
         times = [QuickReply(label=short(slot.start), slot_id=str(slot.id)) for slot in state.candidate_slots]
         return [*times, QuickReply(label="None of these")]
+    if state.awaiting == "which_visit":
+        return [QuickReply(label=dated(visit.slot.start), slot_id=str(visit.slot.id)) for visit in state.upcoming]
     return [QuickReply(label=label) for label in CHOICES.get(question(state), [])]
 
 

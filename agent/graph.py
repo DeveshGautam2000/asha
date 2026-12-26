@@ -10,6 +10,13 @@ from langgraph.graph import END, START, StateGraph
 from agent.config import get_settings
 from agent.logs import log_turn, tool_call, traced
 from agent.nodes.booking import hear_confirmation, hear_specialty, hear_time, hear_visit_reason, start_booking
+from agent.nodes.changing import (
+    hear_book_instead,
+    hear_cancel_confirmation,
+    hear_change,
+    hear_which_visit,
+    start_change,
+)
 from agent.nodes.greeting import greet
 from agent.nodes.handoff import hand_off, stop_for_emergency
 from agent.nodes.identity import ask_identity, check_identity
@@ -26,10 +33,10 @@ from agent.personal_details import read_details
 from agent.safety import is_emergency
 from agent.state import CallState, Message
 
-# What handles each kind of request. US-3.2 and US-3.3 replace the stand-ins.
+# What handles each kind of request. US-3.3 replaces the stand-in.
 BRANCHES: dict[str, Callable[[CallState], dict]] = {
     "new_appointment": start_booking,
-    "change_cancel": not_built_yet,
+    "change_cancel": start_change,
     "faq": not_built_yet,
 }
 # What hears the answer to each question asked inside a branch.
@@ -38,6 +45,10 @@ ANSWERS: dict[str, Callable[[CallState], dict]] = {
     "visit_reason": hear_visit_reason,
     "time": hear_time,
     "confirm": hear_confirmation,
+    "which_visit": hear_which_visit,
+    "change": hear_change,
+    "confirm_cancel": hear_cancel_confirmation,
+    "book_instead": hear_book_instead,
 }
 NEEDS_IDENTITY = ("new_appointment", "change_cancel")
 

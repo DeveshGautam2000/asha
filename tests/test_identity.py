@@ -10,9 +10,8 @@ MAYA = "Maya Fernandes, 14 March 1988"
 
 
 @pytest.fixture
-def lookups(client, monkeypatch):
+def lookups(epic, monkeypatch):
     """Connect the agent to the test database, and record each lookup."""
-    monkeypatch.setattr(tools, "get_client", lambda: client)
     seen = []
 
     def find_patient(query):
@@ -104,7 +103,7 @@ def test_the_agent_only_receives_the_patient_id(client, monkeypatch):
 
 
 def test_a_verified_patient_is_not_asked_again(lookups):
-    state = talk("Change or cancel", MAYA, "Change or cancel")
+    state = talk("Book a visit", MAYA, "never mind", "Change or cancel")
     assert state.intent == "change_cancel"
     assert state.verified_patient_id == 1
     assert [message.text for message in state.messages].count(ASK_IDENTITY) == 1
@@ -132,6 +131,8 @@ def test_other_requests_stay_queued_while_checking(lookups, monkeypatch):
     state = talk("move my visit, and parking?")
     assert [request.intent for request in state.pending_requests] == ["faq"]
     state = talk(MAYA, state=state)
+    assert [request.intent for request in state.pending_requests] == ["faq"]
+    state = talk("never mind", state=state)
     assert (state.verified_patient_id, state.intent, state.pending_requests) == (1, "faq", [])
 
 

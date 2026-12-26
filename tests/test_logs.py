@@ -15,8 +15,8 @@ PRIVATE = ["maya", "fernandes", "1988", "14 march", "14/03", "555-0100", "555010
 
 
 @pytest.fixture(autouse=True)
-def connect(client, monkeypatch):
-    monkeypatch.setattr(tools, "get_client", lambda: client)
+def connect(epic):
+    pass
 
 
 def talk(*turns):
@@ -76,7 +76,7 @@ def test_a_failed_turn_is_logged_without_the_error_message(capsys, monkeypatch):
 # What is not
 
 @pytest.mark.parametrize("turns", [
-    ["Change or cancel", MAYA, "No, that's all"],
+    ["Change or cancel", MAYA, "Cancel it", "yes", "No, that's all"],
     ["Book a visit", "maya fernandes", "14/03/1988"],
     ["Book a visit", "Maya Fernandes, 1 January 1990", "Maya"],
     ["Change or cancel", "it's Maya", "call me on 555-0100, 14.03.88"],

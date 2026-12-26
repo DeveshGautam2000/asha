@@ -188,17 +188,44 @@ def test_starting_over_and_separate_calls_share_nothing(caller):
     assert (again["state"]["identity"], again["diary"]) == ("not_verified", None)
 
 
-def test_every_path_and_step_is_on_the_progress_line(caller):
+@pytest.mark.parametrize("turns", [
+    [*BOOKING, "Tue 10:00", "Yes", "Change or cancel", "Tue", "Cancel it", "yes", "no"],
+    ["Book a visit", MAYA, "Orthopedics", "Knee"],
+    ["Change or cancel", MAYA, "Move it", "Tue 10:00", "Yes", "no"],
+    ["Change or cancel", MAYA, "Cancel it", "Yes", "Change or cancel", "no"],
+    ["Where do I park?", "no"],
+    ["Talk to a person"],
+])
+def test_every_path_and_step_is_on_the_progress_line(caller, turns):
     script = (UI_DIR / "chat.js").read_text(encoding="utf-8")
-    for turns in (
-        [*BOOKING, "Tue 10:00", "Yes", "yes", "no"],
-        ["Book a visit", MAYA, "Orthopedics", "Knee"],
-        ["Change or cancel", MAYA, "no"],
-        ["Where do I park?", "no"],
-        ["Talk to a person"],
-    ):
-        caller = Caller()
-        for text in turns:
-            caller.say(text)
-            assert f"  {caller.state['path']}: [" in script
-            assert caller.state["step"] == "ended" or f"{caller.state['step']}: \"" in script
+    for text in turns:
+        caller.say(text)
+        assert f"  {caller.state['path']}: [" in script
+        assert caller.state["step"] == "ended" or f"{caller.state['step']}: \"" in script
+
+
+def test_the_page_follows_a_cancelled_visit(caller):
+    caller.say("Change or cancel", MAYA)
+    assert (caller.state["path"], caller.state["step"], caller.replies) == ("change_cancel", "change_visit", ["Move it", "Cancel it"])
+    assert caller.times("mine") == ["2027-01-04T15:00"]
+    caller.say("Cancel it")
+    assert (caller.state["step"], caller.replies) == ("confirm", ["Yes", "No"])
+    assert caller.say("Yes") == "Your visit is cancelled."
+    assert caller.note == "Anything else I can help with?"
+    assert "2027-01-04T15:00" not in [block["start"] for block in caller.last["diary"]["blocks"]]
+
+
+def test_the_page_follows_a_moved_visit(caller):
+    caller.say("Change or cancel", MAYA, "Move it", "Tue 10:00")
+    assert (caller.times("mine"), caller.times("held")) == (["2027-01-04T15:00"], ["2027-01-05T10:00"])
+    caller.say("Yes")
+    assert caller.note == "Your visit is moved. Anything else I can help with?"
+    assert (caller.times("mine"), caller.times("held")) == (["2027-01-05T10:00"], [])
+
+
+def test_the_page_offers_each_visit_as_a_button(caller):
+    caller.say(*BOOKING, "Tue 10:00", "Yes", "Change or cancel")
+    assert caller.state["step"] == "find_visit"
+    assert caller.replies == ["Mon 4 Jan, 3:00", "Tue 5 Jan, 10:00"]
+    second = caller.last["quick_replies"][1]
+    assert caller.say(second["label"], slot_id=second["slot_id"]) == "You have Tue 5 Jan at 10:00 AM. Move it or cancel it?"

@@ -82,7 +82,10 @@ class CallState(BaseModel):
     pending_requests: list[Request] = []  # still to handle, in order
     unclear_count: int = Field(default=0, ge=0)  # unclear messages in a row
     # The question the patient's next message answers
-    awaiting: Literal["identity", "specialty", "visit_reason", "time", "confirm"] | None = None
+    awaiting: Literal[
+        "identity", "specialty", "visit_reason", "time", "confirm", "which_visit", "change", "confirm_cancel",
+        "book_instead",
+    ] | None = None
     given_name: str | None = None  # kept only until the patient is verified
     given_birthdate: date | None = None
     verified_patient_id: int | None = None
@@ -95,7 +98,8 @@ class CallState(BaseModel):
     chosen_slot: Slot | None = None
     booking_key: str | None = None  # stops one "yes" from booking twice
     diary: DiaryPage | None = None
-    target_appointment: Appointment | None = None
+    upcoming: list[Appointment] = []  # the visits the patient can change
+    target_appointment: Appointment | None = None  # the one being changed
     handoff_reason: HandoffReason | None = None
     asked_anything_else: bool = False  # since the last request was finished
     ended: bool = False

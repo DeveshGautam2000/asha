@@ -77,6 +77,11 @@ class BookingQuery(BaseModel):
     slot_id: int
 
 
+class MoveQuery(BaseModel):
+    appointment_id: int
+    slot_id: int
+
+
 class Clinician(BaseModel):
     id: int
     name: str
@@ -124,11 +129,11 @@ def search_slots(query: SlotQuery) -> list[Slot]:
         return slots
 
 
-def book_appointment(query: BookingQuery, key: str) -> int:
-    """Book a time and return the visit's id. The same key never books twice."""
-    with tool_call("book_appointment") as call:
+def claim_time(tool: str, method: str, path: str, **details) -> int:
+    """Send a request that takes a time, and return the visit's id."""
+    with tool_call(tool) as call:
         try:
-            response = request("POST", "/Appointment", json=query.model_dump(), headers={"Idempotency-Key": key})
+            response = request(method, path, **details)
         except EHRError as error:
             if error.status != 409:
                 raise
@@ -137,6 +142,25 @@ def book_appointment(query: BookingQuery, key: str) -> int:
             call.result = "Confirmed"
             return EpicAppointment.model_validate_json(response.content).id
     raise TimeTaken
+
+
+def book_appointment(query: BookingQuery, key: str) -> int:
+    """Book a time and return the visit's id. The same key never books twice."""
+    return claim_time(
+        "book_appointment", "POST", "/Appointment", json=query.model_dump(), headers={"Idempotency-Key": key}
+    )
+
+
+def reschedule(query: MoveQuery) -> int:
+    """Move a visit and return its id. Repeating a move is safe."""
+    return claim_time("reschedule", "PATCH", f"/Appointment/{query.appointment_id}", json={"slot_id": query.slot_id})
+
+
+def cancel_appointment(appointment_id: int) -> None:
+    """Cancel a visit. Repeating a cancellation is safe."""
+    with tool_call("cancel_appointment") as call:
+        request("DELETE", f"/Appointment/{appointment_id}")
+        call.result = "Cancelled, time freed"
 
 
 def list_appointments(patient_id: int) -> list[Appointment]:

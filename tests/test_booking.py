@@ -302,6 +302,7 @@ def test_a_second_booking_starts_fresh():
 
 def test_everything_asha_says_is_short():
     lines = [text for name, text in vars(prompts).items() if name.isupper() and isinstance(text, str) and "\n" not in text]
+    lines += [prompts.which_visit(["Tue 29 Dec at 10:00 AM"] * 3), prompts.move_or_cancel("Tue 29 Dec at 10:00 AM")]
     lines += [prompts.offer("Dr. Lena Ortiz", 3, " in the week of 18 Jan"), prompts.confirm_booking("Tue 5 Jan at 10:00 AM")]
     for line in lines:
         if line == prompts.EMERGENCY_RULE:

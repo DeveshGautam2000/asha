@@ -14,7 +14,8 @@ const PATHS = {
   human: ["Greeting", "Need", "Staff"],
 };
 const STEP_NAMES = {
-  need: "Need", identity: "Identity", specialty: "Specialty", choose_time: "Time", change_visit: "Change",
+  need: "Need", identity: "Identity", specialty: "Specialty", choose_time: "Time", find_visit: "Find visit",
+  change_visit: "Change",
   confirm: "Confirm", anything_else: "Anything else", staff: "Staff",
 };
 const FIRST_HOUR = 8, LAST_HOUR = 17;

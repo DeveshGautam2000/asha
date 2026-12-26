@@ -3,8 +3,8 @@
 A false alarm costs a phone call; a miss could cost a life. So anything unclear counts, including
 "no chest pain" and "my dad had a stroke last year".
 
-These patterns catch common wordings, not every one: "my newborn is floppy" gets through. Add phrases to
-tests/test_safety.py as they turn up.
+These patterns catch common wordings, not every one: "my newborn is floppy" gets through. The model is a second
+check, for the messages it reads (agent/nodes/intent.py). Add phrases to tests/test_safety.py as they turn up.
 """
 
 import re

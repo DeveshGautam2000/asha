@@ -127,7 +127,7 @@ def test_can_ask_for_a_person_instead(lookups, text):
 
 
 def test_other_requests_stay_queued_while_checking(lookups, monkeypatch):
-    found = {"requests": [{"intent": "new_appointment", "text": "book"}, {"intent": "faq", "text": "parking"}]}
+    found = {"emergency": False, "requests": [{"intent": "new_appointment", "text": "book"}, {"intent": "faq", "text": "parking"}]}
     monkeypatch.setattr(intent, "ask_json", lambda messages, answer: answer.model_validate(found))
     state = talk("book, and parking?")
     assert [request.intent for request in state.pending_requests] == ["faq"]

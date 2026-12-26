@@ -26,7 +26,7 @@ def model(client, monkeypatch):
 
     def ask(messages, answer):
         assert replies, f"The model was asked about {messages[-1]['content']!r}"
-        return answer.model_validate({"requests": [{"intent": i, "text": i} for i in replies.pop(0)]})
+        return answer.model_validate({"emergency": False, "requests": [{"intent": i, "text": i} for i in replies.pop(0)]})
 
     monkeypatch.setattr(intent, "ask_json", ask)
     return replies

@@ -16,7 +16,7 @@ def model(client, monkeypatch):
 
     def ask(messages, answer):
         found = replies.pop(0) if replies else []
-        return answer.model_validate({"requests": [{"intent": i, "text": i} for i in found]})
+        return answer.model_validate({"emergency": False, "requests": [{"intent": i, "text": i} for i in found]})
 
     monkeypatch.setattr(intent, "ask_json", ask)
     return replies

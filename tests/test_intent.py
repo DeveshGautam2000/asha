@@ -4,7 +4,8 @@ from agent.graph import start_call, take_turn
 from agent.llm import LLMError
 from agent.nodes import intent
 from agent.nodes.intent import BUTTONS, FoundRequests, next_request
-from agent.prompts import CLARIFY_NEED, GREETING
+from agent.prompts import CLARIFY_NEED, EMERGENCY, EMERGENCY_NOTE, GREETING
+from agent.safety import is_emergency
 from agent.state import Message, Request
 from api.canned import CHOICES
 
@@ -22,7 +23,7 @@ def model(monkeypatch):
             reply = self.replies.pop(0)
             if isinstance(reply, Exception):
                 raise reply
-            return answer.model_validate({"requests": [{"intent": i, "text": t} for i, t in reply]})
+            return answer.model_validate({"emergency": False, "requests": [{"intent": i, "text": t} for i, t in reply]})
 
     fake = Fake()
     monkeypatch.setattr(intent, "ask_json", fake.ask)
@@ -135,3 +136,21 @@ def test_the_model_can_only_answer_with_known_intents():
     assert request["properties"]["intent"]["enum"] == ["new_appointment", "change_cancel", "faq", "human", "unknown"]
     assert request["additionalProperties"] is schema["additionalProperties"] is False
     assert request["required"] == ["intent", "text"]
+    assert schema["required"] == ["emergency", "requests"]
+
+
+# Emergencies the fixed patterns miss
+
+@pytest.mark.parametrize("requests", [[], [Request(intent="new_appointment", text="can I bring him in")]])
+def test_the_model_can_stop_the_call_for_an_emergency(monkeypatch, call, requests):
+    text = "my newborn is floppy, can I bring him in"
+    assert not is_emergency(text)
+    monkeypatch.setattr(intent, "ask_json", lambda messages, answer: FoundRequests(emergency=True, requests=requests))
+    after = take_turn(call, text)
+    assert (after.messages[-1].text, after.messages[-1].note) == (EMERGENCY, EMERGENCY_NOTE)
+    assert (after.handoff_reason, after.ended, after.pending_requests) == ("emergency", True, [])
+
+
+def test_the_fixed_patterns_do_not_wait_for_the_model(model, call):
+    assert take_turn(call, "I have chest pain").handoff_reason == "emergency"
+    assert model.asked == []

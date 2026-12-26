@@ -21,25 +21,28 @@ class FoundRequests(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    emergency: bool
     requests: list[Request]
 
 
-def find_requests(state: CallState) -> list[Request]:
+def find_requests(state: CallState) -> FoundRequests:
     text = state.messages[-1].text
     if intent := BUTTONS.get(" ".join(text.lower().split())):
-        return [Request(intent=intent, text=text)]
+        return FoundRequests(emergency=False, requests=[Request(intent=intent, text=text)])
     messages = [{"role": "system", "content": FIND_REQUESTS}]
     # Asha's last line gives short replies their meaning. Nothing older is sent.
     if len(state.messages) > 1:
         messages.append({"role": "assistant", "content": state.messages[-2].text})
     messages.append({"role": "user", "content": text})
-    found = ask_json(messages, FoundRequests).requests
-    return [request for request in found if request.intent != "unknown"]
+    return ask_json(messages, FoundRequests)
 
 
 def understand(state: CallState) -> dict:
     """Queue what the patient asked for, in the order they said it."""
-    if requests := find_requests(state):
+    found = find_requests(state)
+    if found.emergency:  # one that the fixed patterns in agent/safety.py missed
+        return {"handoff_reason": "emergency"}
+    if requests := [request for request in found.requests if request.intent != "unknown"]:
         return {"pending_requests": state.pending_requests + requests, "unclear_count": 0}
     unclear_count = state.unclear_count + 1
     update = {"intent": "unknown", "request_text": None, "unclear_count": unclear_count}

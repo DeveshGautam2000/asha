@@ -213,6 +213,7 @@ As a patient, I want to reach a person when the agent can't help.
 As a clinic, I want urgent symptoms caught at any point in the call.
 - AC1: A deterministic keyword/pattern check (e.g. chest pain, can't breathe, suicidal, stroke signs) runs on every patient turn before the LLM.
 - AC2: On match: tell the patient to call 911 (or their local emergency number), then hand off with reason `emergency`.
+- AC3: As a second check, the model that detects intent (US-2.3) also flags emergencies the patterns missed, in the same reply.
 
 **US-4.2 Tool reliability**
 As a system, I want EHR calls to be safe to retry.

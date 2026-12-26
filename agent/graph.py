@@ -48,6 +48,8 @@ def first_step(state: CallState) -> str:
 
 
 def after_understand(state: CallState) -> str:
+    if state.handoff_reason == "emergency":
+        return "stop_for_emergency"
     if state.handoff_reason:
         return "hand_off"
     return "next_request" if state.pending_requests else "clarify"
@@ -91,7 +93,7 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
         START, first_step,
         ["greet", "stop_for_emergency", "check_identity", "say_goodbye", "ask_what_else", "understand"],
     )
-    graph.add_conditional_edges("understand", after_understand, ["next_request", "clarify", "hand_off"])
+    graph.add_conditional_edges("understand", after_understand, ["next_request", "clarify", "hand_off", "stop_for_emergency"])
     graph.add_conditional_edges("next_request", after_next_request, ["ask_identity", *branches, "hand_off"])
     graph.add_conditional_edges("check_identity", after_check_identity, [*branches, "hand_off", END])
     for node in (

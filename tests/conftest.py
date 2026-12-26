@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 import pytest
@@ -6,9 +7,23 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine
 
 from agent.config import Settings
+from agent.faq_rag import sections
 from mock_epic.db import get_session
 from mock_epic.main import app, get_settings, get_today
 from mock_epic.seed import seed
+
+
+def nearest_by_words(question):
+    """Stands in for the FAQ search model: the share of words in common."""
+    words = lambda text: set(re.findall(r"[a-z]+", text.lower()))  # noqa: E731
+
+    def score(asked):
+        return len(words(question) & words(asked)) / max(len(words(question) | words(asked)), 1)
+
+    return max(
+        ((section, score(asked)) for section in sections() for asked in section.questions), key=lambda found: found[1]
+    )
+
 
 @pytest.fixture(autouse=True)
 def no_real_services(monkeypatch):
@@ -19,6 +34,7 @@ def no_real_services(monkeypatch):
 
     monkeypatch.setattr("agent.llm.get_client", refuse)
     monkeypatch.setattr("agent.tools.get_client", refuse)
+    monkeypatch.setattr("agent.faq_rag.nearest", nearest_by_words)
 
 
 TODAY = date(2027, 1, 4)  # the Monday of the sample conversations

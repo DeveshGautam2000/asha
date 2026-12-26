@@ -29,5 +29,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["agent", "api", "mock_epic"]
 
+[tool.uv]
+# ChromaDB 1.5 uses a tokenizers function that 1.0 removed.
+constraint-dependencies = ["tokenizers<1"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

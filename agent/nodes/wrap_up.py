@@ -2,7 +2,7 @@
 
 import re
 
-from agent.prompts import ANYTHING_ELSE, GOODBYE, NOT_BUILT_YET, WHAT_ELSE
+from agent.prompts import ANYTHING_ELSE, GOODBYE, WHAT_ELSE
 from agent.state import CallState, Message
 
 # The whole message must be made of these, so "no, I need to cancel" is still heard as a request.
@@ -26,11 +26,6 @@ def is_closing(text: str) -> bool:
 
 def is_only_yes(text: str) -> bool:
     return bool(YES.fullmatch(plain(text)))
-
-
-def not_built_yet(state: CallState) -> dict:
-    """Stands in for the branches until Epic 3 adds them."""
-    return {"messages": [Message(role="asha", text=NOT_BUILT_YET)]}
 
 
 def ask_anything_else(state: CallState) -> dict:

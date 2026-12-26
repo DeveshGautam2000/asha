@@ -89,7 +89,7 @@ def test_a_second_unclear_message_goes_to_staff(model, call):
 
 
 def test_a_clear_message_resets_the_count(model, call):
-    model.replies = [[], [("faq", "parking")], []]
+    model.replies = [[], [("faq", "Where do I park?")], []]
     after = call
     for text in ("purple", "parking", "purple"):
         after = take_turn(after, text)
@@ -133,7 +133,7 @@ def test_a_model_failure_leaves_the_call_as_it_was(model, call):
 def test_the_model_can_only_answer_with_known_intents():
     schema = FoundRequests.model_json_schema()
     request = schema["$defs"]["Request"]
-    assert request["properties"]["intent"]["enum"] == ["new_appointment", "change_cancel", "faq", "human", "unknown"]
+    assert request["properties"]["intent"]["enum"] == ["new_appointment", "change_cancel", "faq", "medical", "human", "unknown"]
     assert request["additionalProperties"] is schema["additionalProperties"] is False
     assert request["required"] == ["intent", "text"]
     assert schema["required"] == ["emergency", "requests"]

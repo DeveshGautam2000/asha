@@ -55,6 +55,8 @@ def next_request(state: CallState) -> dict:
     }
     if request.intent == "human":
         update["handoff_reason"] = "human_requested"
+    if request.intent == "medical":
+        update["handoff_reason"] = "medical_question"
     return update
 
 

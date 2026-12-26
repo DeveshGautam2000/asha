@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, model_validator
 
-Intent = Literal["new_appointment", "change_cancel", "faq", "human", "unknown"]
+Intent = Literal["new_appointment", "change_cancel", "faq", "medical", "human", "unknown"]
 Specialty = Literal["primary_care", "orthopedics"]
 HandoffReason = Literal[
     "human_requested",

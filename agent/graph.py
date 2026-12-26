@@ -17,6 +17,7 @@ from agent.nodes.changing import (
     hear_which_visit,
     start_change,
 )
+from agent.nodes.faq import answer_question
 from agent.nodes.greeting import greet
 from agent.nodes.handoff import hand_off, stop_for_emergency
 from agent.nodes.identity import ask_identity, check_identity
@@ -26,18 +27,17 @@ from agent.nodes.wrap_up import (
     ask_what_else,
     is_closing,
     is_only_yes,
-    not_built_yet,
     say_goodbye,
 )
 from agent.personal_details import read_details
 from agent.safety import is_emergency
 from agent.state import CallState, Message
 
-# What handles each kind of request. US-3.3 replaces the stand-in.
+# What handles each kind of request.
 BRANCHES: dict[str, Callable[[CallState], dict]] = {
     "new_appointment": start_booking,
     "change_cancel": start_change,
-    "faq": not_built_yet,
+    "faq": answer_question,
 }
 # What hears the answer to each question asked inside a branch.
 ANSWERS: dict[str, Callable[[CallState], dict]] = {

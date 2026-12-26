@@ -1,10 +1,14 @@
 """Agent API: the /chat endpoints and the chat page."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import Thread
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
+from agent.faq_rag import warm_up
 from agent.llm import LLMError
 from agent.tools import EHRError
 from api import calls
@@ -13,7 +17,15 @@ from api.view import show
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
-app = FastAPI(title="Asha agent API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # In the background, so the page is ready at once.
+    Thread(target=warm_up, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Asha agent API", lifespan=lifespan)
 
 
 @app.get("/health")

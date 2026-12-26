@@ -3,8 +3,9 @@ import pytest
 from agent import tools
 from agent.graph import start_call, take_turn
 from agent.nodes import intent
-from agent.prompts import ANYTHING_ELSE, GOODBYE, HANDOFF, NOT_BUILT_YET
+from agent.prompts import ANYTHING_ELSE, GOODBYE, HANDOFF
 
+PARKING = "Parking is free in the garage next to the main entrance."
 MAYA = "Maya Fernandes, 14 March 1988"
 
 
@@ -16,7 +17,7 @@ def model(client, monkeypatch):
 
     def ask(messages, answer):
         found = replies.pop(0) if replies else []
-        return answer.model_validate({"emergency": False, "requests": [{"intent": i, "text": i} for i in found]})
+        return answer.model_validate({"emergency": False, "requests": [{"intent": i, "text": "Where do I park?"} for i in found]})
 
     monkeypatch.setattr(intent, "ask_json", ask)
     return replies
@@ -56,13 +57,13 @@ def test_waiting_requests_are_dropped(model):
     model.append(["human", "faq"])
     state = talk("get me a person, and where do I park?")
     assert state.pending_requests == []
-    assert NOT_BUILT_YET not in [message.text for message in state.messages]
+    assert PARKING not in [message.text for message in state.messages]
 
 
 def test_requests_before_asking_for_a_person_are_handled_first(model):
     model.append(["faq", "human"])
     state = talk("where do I park, and then get me a person")
-    assert [message.text for message in state.messages[-2:]] == [NOT_BUILT_YET, HANDOFF]
+    assert [message.text for message in state.messages[-2:]] == [PARKING, HANDOFF]
 
 
 def test_requests_waiting_behind_a_failed_identity_check_are_dropped(model):

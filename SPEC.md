@@ -200,7 +200,8 @@ As a patient, I want to reschedule or cancel an existing appointment.
 As a patient, I want quick answers to general questions (parking, hours, what to bring, insurance basics).
 - AC1: Answers only from retrieved FAQ chunks; cites the FAQ file internally in logs.
 - AC2: If retrieval score is below threshold → "I'm not sure, let me connect you with staff" (no guessing).
-- AC3: Never gives medical advice; medical questions → handoff.
+- AC3: Never gives medical advice; medical questions → handoff. The intent model (US-2.3) sorts these as `medical`.
+- AC4: Answers are read out exactly as written in `faq/`, not reworded by a model.
 
 **US-3.4 Human handoff**
 As a patient, I want to reach a person when the agent can't help.

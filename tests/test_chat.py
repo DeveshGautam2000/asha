@@ -129,8 +129,10 @@ def test_staff_messages_match_the_design(caller):
     assert other.say("Book a visit", MAYA, "Something else") == "Connecting you to the right team."
 
 
-def test_what_is_not_built_yet_says_so(caller):
-    assert caller.say("Where do I park?") == "Sorry, I can't do that yet."
+def test_questions_are_answered_on_the_page(caller):
+    assert caller.say("Where do I park?") == "Parking is free in the garage next to the main entrance."
+    assert caller.last["tool_calls"][0]["result"].startswith("Found in parking.md")
+    assert caller.state["path"] == "faq"
     assert caller.note == "Anything else I can help with?"
     assert caller.state["step"] == "anything_else"
     caller.say("yes")

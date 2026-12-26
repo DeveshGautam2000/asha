@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from threading import Lock
-from time import monotonic
+from time import monotonic, perf_counter
 from uuid import uuid4
 
 from agent.graph import start_call, take_turn
@@ -10,6 +10,7 @@ from agent.nodes.booking import start_booking
 from agent.nodes.identity import change_patient
 from agent.state import CallState, Message
 from agent.times import full
+from agent.tools import CLINIC_TOOLS
 from api.schemas import VisitSoFar
 from api.screens import NOT_EMERGENCY, PERSON, just_said, screen, visit_so_far
 
@@ -25,6 +26,9 @@ class Call:
     lock: Lock = field(default_factory=Lock)  # one message at a time
     last_used: float = field(default_factory=monotonic)
     reported: tuple[int, str | None] = (0, None)  # what the front desk has been told; see api/desk.py
+    # For each reply, by its place in the messages: milliseconds spent thinking, and waiting for the clinic system
+    timings: dict[int, tuple[int, int]] = field(default_factory=dict)
+    recorded: int = 1  # how many messages api/history.py has saved. The greeting isn't
 
 
 calls: dict[str, Call] = {}
@@ -61,7 +65,12 @@ def can_go_back(call: Call) -> bool:
 def take(call: Call, text: str, slot_id: int | None) -> None:
     """The patient's turn. If this fails, the call stays as it was, so they can safely try again."""
     before = call.state
+    started = perf_counter()
     after = take_turn(before, text, slot_id=slot_id)
+    if after is not before:
+        total = round((perf_counter() - started) * 1000)
+        waiting = min(sum(tool.latency_ms for tool in after.tool_calls if tool.name in CLINIC_TOOLS), total)
+        call.timings[len(before.messages) + 1] = (total - waiting, waiting)  # the first reply after what they said
     if changed_a_visit(before, after):
         call.earlier = []  # a saved change can't be undone by going back
     elif not same_step(before, after):

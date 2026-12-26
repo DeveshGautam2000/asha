@@ -1,0 +1,27 @@
+<div class="calls">
+  <section class="calls-list" aria-labelledby="calls-title">
+    <h1 id="calls-title">Calls today</h1>
+    <div class="diary-buttons" role="group" aria-label="Show">
+      <button class="kind" id="all" type="button" aria-pressed="true">All</button>
+      <button class="kind" id="sent" type="button" aria-pressed="false">Sent to staff</button>
+    </div>
+    <p class="calls-note" id="list-note" role="status">One moment.</p>
+    <button class="btn btn-secondary btn-small" id="again" type="button" hidden>Try again</button>
+    <div id="list"></div>
+  </section>
+  <section class="call" id="call" aria-labelledby="title" hidden>
+    <h2 id="title" tabindex="-1"></h2>
+    <p class="call-about" id="about"></p>
+    <div id="talk">
+      <ol class="turns" id="turns"></ol>
+      <p class="call-key">Bars show how long Asha took to reply: dark is thinking, yellow is waiting for the clinic system.</p>
+      <div class="rate">
+        <b id="question">Did Asha handle this well?</b>
+        <button class="btn btn-secondary" id="good" type="button" aria-pressed="false">Yes</button>
+        <button class="btn btn-secondary" id="bad" type="button" aria-pressed="false">No, add it to the tests</button>
+        <span id="note" role="status"></span>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="/calls.js"></script>

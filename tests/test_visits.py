@@ -285,7 +285,7 @@ def test_reminder_choices_are_saved_for_each_patient(maya, store):
 
 
 def test_the_two_databases_stay_apart(engine, store):
-    assert inspect(store).get_table_names() == ["handoffs", "reminders", "staff"]
+    assert inspect(store).get_table_names() == ["call_turns", "calls", "handoffs", "reminders", "staff"]
     assert not {"handoffs", "reminders", "staff"} & set(inspect(engine).get_table_names())
 
 

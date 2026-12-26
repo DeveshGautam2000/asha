@@ -89,6 +89,8 @@ def test_a_visit_booked_by_asha_says_so(nadia, engine):
     visit = at(after, "Dr. Lena Ortiz", "10:00")
     assert (visit["kind"], visit["name"]) == ("asha", "Maya Fernandes")
     assert visit["about"] == "Maya Fernandes, 10:00 with Dr. Lena Ortiz. Booked by Asha."
+    assert visit["call_id"] == call_id
+    assert at(after, "Dr. Lena Ortiz", "9:00")["call_id"] is None  # booked by staff
     assert (after["counts"]["open"], after["counts"]["asha"]) == (5, 1)
     with Session(engine) as session:
         assert session.exec(select(Appointment.call_id).where(Appointment.booked_by == "asha")).all() == [call_id]
@@ -181,5 +183,5 @@ def test_when_the_clinic_system_is_down(nadia, engine, client_for, monkeypatch):
 def test_the_page(nadia):
     page = nadia.get("/staff/diary").text
     assert "isn't built" not in page and 'src="/diary.js"' in page
-    assert "Review the call" not in page  # until Phase B
+    assert '<a class="btn btn-secondary" id="review" hidden>Review the call</a>' in page
     assert "innerHTML" not in (UI_DIR / "diary.js").read_text(encoding="utf-8")

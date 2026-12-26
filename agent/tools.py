@@ -56,6 +56,13 @@ def get_client() -> httpx.Client:
     return httpx.Client(base_url=get_settings().mock_epic_url, timeout=TIMEOUT_SECONDS)
 
 
+# What a conversation asks of the clinic system, including any retries. "retry" is part of one of these.
+CLINIC_TOOLS = {
+    "find_patient", "search_slots", "book_appointment", "reschedule", "cancel_appointment", "list_appointments",
+    "list_earlier_appointments",
+}
+
+
 def request_once(method: str, path: str, **details) -> httpx.Response:
     problem = status = None
     try:

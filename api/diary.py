@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from agent.config import get_settings
 from agent.tools import DiaryBlock, DiaryColumn, EHRError, day_diary
 from agent.times import clock, full_day
+from api import store
 
 OPENS = 8
 SPECIALTIES = {"primary_care": "Primary care", "orthopedics": "Orthopedics"}  # in this order
@@ -28,6 +29,7 @@ class Time(BaseModel):
     name: str
     time: str
     about: str
+    call_id: str | None  # to review, if Asha booked it and the call was saved
     row: int  # half hours after opening, from 0
     rows: int
 
@@ -48,7 +50,7 @@ class Diary(BaseModel):
     doctors: list[Doctor]
 
 
-def shown(block: DiaryBlock, doctor: str, now: datetime) -> Time:
+def shown(block: DiaryBlock, doctor: str, now: datetime, saved_calls: set[str]) -> Time:
     when = f"{clock(block.start)} with {doctor}"
     if visit := block.visit:
         kind, name = visit.booked_by, visit.patient_name
@@ -62,6 +64,7 @@ def shown(block: DiaryBlock, doctor: str, now: datetime) -> Time:
     after_opening = (block.start.hour - OPENS) * 60 + block.start.minute
     return Time(
         id=block.id, kind=kind, name=name, time=clock(block.start), about=about,
+        call_id=visit.call_id if visit and visit.call_id in saved_calls else None,
         row=after_opening // 30, rows=max(block.minutes // 30, 1),
     )
 
@@ -83,10 +86,11 @@ def diary(date: date | None = None) -> Diary:
     except EHRError:
         raise HTTPException(503, SYSTEM_DOWN) from None
     columns.sort(key=lambda column: list(SPECIALTIES).index(column.practitioner.specialty))
+    saved = store.saved_calls({block.visit.call_id for column in columns for block in column.blocks if block.visit})
     doctors = [
         Doctor(
             name=column.practitioner.name, specialty=SPECIALTIES[column.practitioner.specialty],
-            times=[shown(block, column.practitioner.name, settings.now()) for block in column.blocks],
+            times=[shown(block, column.practitioner.name, settings.now(), saved) for block in column.blocks],
         )
         for column in columns
     ]

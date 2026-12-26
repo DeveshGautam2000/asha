@@ -282,3 +282,14 @@ Where this section and the rest of the spec disagree, this section wins.
 - **Blocked:** taken times longer than two hours have no patient, like the design's "Surgery block". Open times that have
   passed say "Not booked". Neither is counted.
 - **Other weeks:** two small buttons beside the days, which the design doesn't show, go to the week before or after.
+- **Calls (B-1):** a call is saved from the patient's first answer, after every turn, so opening the Talk page isn't a
+  call. Calls from before B-1 weren't kept. Two people using one call are never mixed up: it shows the last one, and what
+  the patient said is labelled "Caller".
+- **Timings** are measured, not sample figures. Yellow is time in mock Epic, retries included. Dark is everything else,
+  such as the AI. When a reply takes over two seconds, all the bars in that call shrink to fit.
+- **Results** come from what happened, not from the AI, so titles are plain ("Maya booked a visit"). A call that stops
+  for 5 minutes says "Left before finishing". A call can be rated once it has finished or stopped.
+- **Draft tests** go to `evals/drafts/`, which isn't committed because it can hold what a patient typed. The sample
+  patient replaces the real name and date of birth. "expect" says what happened, for the reviewer to correct. Rating a
+  call twice never overwrites a draft.
+- **"Review the call"** is now in the Diary for visits Asha booked, if the call was saved.

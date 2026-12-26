@@ -109,6 +109,8 @@ function pick(id) {
 function drawPicked() {
   const time = diary.doctors.flatMap((doctor) => doctor.times).find((each) => each.id === picked);
   $("picked").textContent = time?.about ?? (diary.doctors.some((doctor) => doctor.times.length) ? HINT : "There are no times on this day yet.");
+  $("review").hidden = !time?.call_id;
+  if (time?.call_id) $("review").href = `/staff/calls?call=${encodeURIComponent(time.call_id)}`;
   for (const block of document.querySelectorAll(".block")) {
     block.setAttribute("aria-pressed", Number(block.dataset.time) === picked);
     block.classList.toggle("faded", kind !== "" && block.dataset.kind !== kind);

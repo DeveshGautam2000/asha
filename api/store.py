@@ -65,6 +65,40 @@ class Handoff(AshaTable, table=True):
     taken_at: datetime | None = None
 
 
+class CallRecord(AshaTable, table=True):
+    """A conversation, for staff to review. Like handoffs, only staff may see it and it is never logged."""
+
+    __tablename__ = "calls"
+
+    id: str = Field(primary_key=True)
+    patient_id: int | None = None
+    name: str | None = None  # from the record, or else what they said it was
+    identity: Literal["confirmed", "failed", "not checked"] = Field(sa_type=String)
+    path: list[str] = Field(default_factory=list, sa_type=JSON)  # the kinds of request, in order
+    done: list[str] = Field(default_factory=list, sa_type=JSON)
+    outcome: Literal["booked", "moved", "cancelled", "answered", "handed_off", "emergency"] | None = Field(
+        default=None, sa_type=String,
+    )
+    handoff_reason: str | None = None  # as the agent names it
+    current_step: str
+    started_at: datetime = Field(index=True)  # UTC, like the others
+    last_at: datetime
+    ended_at: datetime | None = None
+    rating: Literal["good", "bad"] | None = Field(default=None, sa_type=String)
+
+
+class CallTurn(AshaTable, table=True):
+    __tablename__ = "call_turns"
+
+    id: int | None = Field(default=None, primary_key=True)
+    call_id: str = Field(foreign_key="calls.id", index=True)
+    speaker: Literal["patient", "asha"] = Field(sa_type=String)
+    text: str  # without the name and date of birth given at the identity check
+    think_ms: int | None = None  # both only for Asha's replies
+    tool_ms: int | None = None  # waiting for the clinic system
+    created_at: datetime
+
+
 def connect(url: str, **options) -> Engine:
     engine = create_engine(url, connect_args={"check_same_thread": False}, **options)
     AshaTable.metadata.create_all(engine)
@@ -113,3 +147,8 @@ def save_reminders(patient_id: int, **choices: bool) -> None:
     with Session(get_engine()) as session:
         session.merge(Reminders(patient_id=patient_id, **choices))
         session.commit()
+
+
+def saved_calls(call_ids: set[str | None]) -> set[str]:
+    with Session(get_engine()) as session:
+        return set(session.exec(select(CallRecord.id).where(CallRecord.id.in_(call_ids - {None}))))

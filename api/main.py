@@ -5,10 +5,10 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from api.schemas import ChatRequest, ChatResponse, Message, ResetRequest
+from api import canned
+from api.schemas import ChatRequest, ChatResponse, ResetRequest
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
-GREETING = "Hi, I'm Asha, the clinic's automated assistant. How can I help today?"
 
 app = FastAPI(title="Asha agent API")
 
@@ -20,13 +20,13 @@ def health() -> dict[str, str]:
 
 @app.post("/chat/reset")
 def reset(request: ResetRequest) -> ChatResponse:
-    return ChatResponse(message=Message(text=GREETING))
+    return canned.start(request.call_id)
 
 
 @app.post("/chat")
 def chat(request: ChatRequest) -> ChatResponse:
-    # Placeholder until the conversation stories (US-2.1 onwards).
-    return ChatResponse(message=Message(text="I can't book visits yet. I'm still being built."))
+    # Scripted until the conversation stories (US-2.1 onwards).
+    return canned.reply(request.call_id, request.text, request.slot_id)
 
 
 # Last, so it doesn't hide the routes above.

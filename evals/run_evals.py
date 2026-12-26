@@ -42,6 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = ROOT / "evals" / "scenarios.yaml"
 RESULTS = ROOT / "evals" / "results"
 TODAY = date(2027, 1, 4)
+MAX_WORDS = 30  # in one reply, its small note included: on a phone the patient hears both
 
 
 # ---------- Scenarios ----------
@@ -150,6 +151,7 @@ class Result(BaseModel):
     problems: list[str]
     model_requests: int
     seconds: float
+    longest_reply: int  # in words
     transcript: list[str]
 
 
@@ -180,6 +182,11 @@ def spoken_by_asha(state: CallState, since: int) -> str:
     return " ".join(part for message in said for part in (message.text, message.note) if part)
 
 
+def too_long(reply: str) -> list[str]:
+    words = len(reply.split())
+    return [f"too long: {words} words, and the most is {MAX_WORDS}: {reply!r}"] if words > MAX_WORDS else []
+
+
 def compare(expect: Expected, state: CallState, path: list[str], before: set[str], after: set[str]) -> list[str]:
     found = {
         "path": path,
@@ -199,7 +206,9 @@ def run_scenario(scenario: Scenario, offline: bool) -> Result:
     with clinic(scenario.setup) as (connection, engine), capture_logs() as logs:
         before = diary(engine)
         state = start_call("eval")
-        transcript.append(f"Asha: {spoken_by_asha(state, 0)}")
+        replies = [spoken_by_asha(state, 0)]
+        problems += too_long(replies[0])
+        transcript.append(f"Asha: {replies[0]}")
         try:
             for number, turn in enumerate(scenario.turns, 1):
                 if state.ended:
@@ -215,7 +224,9 @@ def run_scenario(scenario: Scenario, offline: bool) -> Result:
                 ):
                     state = take_turn(state, turn.say)
                 reply = spoken_by_asha(state, since)
+                replies.append(reply)
                 transcript.append(f"Asha: {reply}")
+                problems += too_long(reply)
                 if turn.asha is not None and reply != turn.asha:
                     problems.append(f"after {turn.say!r}: expected {turn.asha!r}, got {reply!r}")
         except LLMError as error:
@@ -228,7 +239,8 @@ def run_scenario(scenario: Scenario, offline: bool) -> Result:
     return Result(
         name=scenario.name, status=status or ("fail" if problems else "pass"), problems=problems,
         model_requests=sum(tool.startswith("model ") for tool in calls),
-        seconds=round(perf_counter() - started, 1), transcript=transcript,
+        seconds=round(perf_counter() - started, 1),
+        longest_reply=max(len(reply.split()) for reply in replies), transcript=transcript,
     )
 
 
@@ -262,15 +274,16 @@ def judge(results: list[Result]) -> dict[str, Score]:
 
 def table(results: list[Result], scores: dict[str, Score]) -> str:
     width = max(len(result.name) for result in results)
-    heading = f"{'Conversation':<{width}}  Result   AI  Seconds" + ("  Polite  Brief" if scores else "")
+    heading = f"{'Conversation':<{width}}  Result   AI  Seconds  Longest" + ("  Polite  Brief" if scores else "")
     lines = [heading, "-" * len(heading)]
     for r in results:
-        line = f"{r.name:<{width}}  {r.status.upper():<7}  {r.model_requests:>2}  {r.seconds:>7.1f}"
+        line = f"{r.name:<{width}}  {r.status.upper():<7}  {r.model_requests:>2}  {r.seconds:>7.1f}  {r.longest_reply:>7}"
         if score := scores.get(r.name):
             line += f"  {score.politeness:>6}  {score.brevity:>5}"
         lines += [line, *(f"    {problem}" for problem in r.problems)]
     counts = {status: sum(r.status == status for r in results) for status in ("pass", "fail", "not run")}
     lines += ["", f"{counts['pass']} of {len(results)} passed, {counts['fail']} failed, {counts['not run']} not run"]
+    lines.append(f"Longest reply: {max(r.longest_reply for r in results)} words (the most allowed is {MAX_WORDS})")
     return "\n".join(lines)
 
 

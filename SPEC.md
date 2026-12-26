@@ -238,7 +238,7 @@ As an engineer, I want automated tests of whole conversations so that prompt cha
 
 **US-5.2 Prompt brevity check**
 As a voice product, I want short agent questions so that patients don't interrupt.
-- AC1: Eval flags any agent turn > 30 words.
+- AC1: Eval flags any agent turn > 30 words. The small note counts too, because a caller would hear both.
 
 ### Epic 6 — UI and voice
 

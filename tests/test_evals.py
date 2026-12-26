@@ -3,9 +3,9 @@ import json
 import pytest
 import run_evals
 from pydantic import ValidationError
-from run_evals import Scenario, load_scenarios, main, run_scenario
+from run_evals import MAX_WORDS, Scenario, load_scenarios, main, run_scenario
 
-from agent import faq_rag
+from agent import faq_rag, prompts, teams
 from agent.config import get_settings
 from agent.llm import LLMError
 from agent.nodes import booking
@@ -132,15 +132,46 @@ def test_leaves_nothing_behind():
     assert (dict(epic.app.dependency_overrides), get_settings().asha_today) == before
 
 
+# Short replies
+
+@pytest.mark.parametrize("words, status", [(30, "pass"), (31, "fail")])
+@pytest.mark.parametrize("line", ["GOODBYE", "HANDOFF_NOTES"])
+def test_a_reply_over_thirty_words_fails(monkeypatch, line, words, status):
+    if line == "GOODBYE":
+        monkeypatch.setattr("agent.nodes.wrap_up.GOODBYE", " ".join(["bye"] * words))
+        scenario = SCENARIOS["decides to keep the visit"]
+    else:  # the note is counted together with the 6 words of "Connecting you to the front desk."
+        monkeypatch.setitem(prompts.HANDOFF_NOTES, "repeated_unknown", " ".join(["sorry"] * (words - 6)))
+        scenario = SCENARIOS["two unclear messages"]
+    result = run_scenario(scenario, offline=True)
+    assert (result.status, result.longest_reply) == (status, words)
+    assert [problem.split(":")[0] for problem in result.problems] == (["too long"] if words > MAX_WORDS else [])
+
+
+def test_the_greeting_is_checked_too(monkeypatch):
+    monkeypatch.setattr("agent.nodes.greeting.GREETING", "hello " * 31)
+    assert run_scenario(SCENARIOS["asks for a person"], offline=True).problems[0].startswith("too long: 31 words")
+
+
+def test_replies_no_conversation_reaches_are_short_too():
+    staff = [teams.FRONT_DESK, teams.NURSES, teams.REFERRALS, *(team for team, *_ in teams.SPECIALTY_TEAMS)]
+    notes = [*prompts.HANDOFF_NOTES.values(), prompts.UNCONFIRMED_NOTE, prompts.NOT_VERIFIED_NOTE]
+    replies = [f"{prompts.connecting_to(team)} {note}" for team in staff for note in notes]
+    replies += [f"{section.answer} {prompts.ANYTHING_ELSE}" for section in faq_rag.sections()]
+    assert [reply for reply in replies if len(reply.split()) > MAX_WORDS] == []
+
+
 # The command
 
 def test_prints_a_table_and_saves_json(tmp_path, capsys):
     assert main(["--offline", "--only", "EMERGENCY"], tmp_path) == 0
     output = capsys.readouterr().out
     assert "emergency while booking" in output and "2 of 2 passed, 0 failed, 0 not run" in output
+    assert "Longest reply: 21 words" in output
     [file] = tmp_path.glob("*.json")
     report = json.loads(file.read_text(encoding="utf-8"))
     assert (report["mode"], report["passed"], report["total"]) == ("offline", 2, 2)
+    assert report["results"][0]["longest_reply"] == 21
     assert report["results"][0]["transcript"][0].startswith("Asha: Hi, I'm Asha")
 
 

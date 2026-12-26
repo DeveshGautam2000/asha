@@ -7,6 +7,7 @@ Learning replica of a clinic scheduling assistant. `SPEC.md` is the source of tr
 - `uv sync`: install everything
 - `uv run asha-dev`: start mock Epic (8001) and the agent API with the chat page (http://localhost:8000)
 - `uv run pytest`: run the tests
+- `uv run python evals/run_evals.py --offline`: check whole conversations; without `--offline` it uses the real model
 
 ## Rules
 - Fake data only. No real names, hospital content or credentials. Patient turns go to a hosted model.

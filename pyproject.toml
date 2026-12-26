@@ -20,7 +20,7 @@ dependencies = [
 asha-dev = "api.dev:main"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = ["pytest", "pyyaml"]
 
 [build-system]
 requires = ["hatchling"]
@@ -35,3 +35,4 @@ constraint-dependencies = ["tokenizers<1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["evals"]

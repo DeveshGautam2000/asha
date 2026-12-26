@@ -30,12 +30,14 @@ def get_client() -> OpenAI:
 def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T:
     """Ask for a reply in the shape of `answer`, trying the backup model if the main one fails."""
     settings = get_settings()
-    models = [model for model in (settings.llm_model, settings.llm_backup_model) if model]
+    # Thinking off is much faster. The backup may be a model that can't turn it off.
+    choices = ((settings.llm_model, "none"), (settings.llm_backup_model, "low"))
+    models = [(model, effort) for model, effort in choices if model]
     if not models:
         raise LLMError("LLM_MODEL is not set in .env")
     client = get_client()
     problems = []
-    for model in models:
+    for model, effort in models:
         try:
             response = client.chat.completions.create(
                 model=model,
@@ -49,8 +51,7 @@ def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T
                 extra_body={
                     # Only use providers that really support response_format.
                     "provider": {"require_parameters": True},
-                    # Think as little as possible, for speed. Some models reject "none".
-                    "reasoning": {"effort": "low"},
+                    "reasoning": {"effort": effort},
                 },
             )
             # OpenRouter can report a provider's failure as a reply without choices.

@@ -66,7 +66,7 @@ def test_asks_for_json_in_the_right_shape(openrouter):
     assert schema["additionalProperties"] is False
     assert schema["required"] == ["colour"]
     assert request["provider"] == {"require_parameters": True}
-    assert request["reasoning"] == {"effort": "low"}
+    assert request["reasoning"] == {"effort": "none"}
 
 
 @pytest.mark.parametrize("failure", [
@@ -82,7 +82,7 @@ def test_asks_for_json_in_the_right_shape(openrouter):
 def test_the_backup_model_is_tried_when_the_main_one_fails(openrouter, failure):
     openrouter.replies = [failure, completion(GOOD)]
     assert llm.ask_json(MESSAGES, Answer) == Answer(colour="blue")
-    assert [request["model"] for request in openrouter.requests] == ["main", "backup"]
+    assert [(r["model"], r["reasoning"]["effort"]) for r in openrouter.requests] == [("main", "none"), ("backup", "low")]
 
 
 def test_when_both_fail_the_error_does_not_repeat_the_conversation(openrouter):

@@ -1,0 +1,22 @@
+"""Settings, read from environment variables and .env."""
+
+from datetime import date
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
+
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+    llm_api_key: SecretStr | None = None
+    llm_model: str | None = None
+    llm_backup_model: str | None = None
+    mock_epic_url: str = "http://127.0.0.1:8001"
+    chroma_path: Path = Path("./chroma_data")
+    asha_today: date | None = None
+
+    def today(self) -> date:
+        return self.asha_today or date.today()

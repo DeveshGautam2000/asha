@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "asha", "runtimeExecutable": "uv", "runtimeArgs": ["run", "asha-dev"], "port": 8000 }
+  ]
+}

@@ -1,0 +1,32 @@
+[project]
+name = "asha"
+version = "0.1.0"
+description = "Learning replica of a clinic scheduling assistant. Fake data only."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "chromadb",
+    "fastapi",
+    "httpx",
+    "langgraph",
+    "openai",
+    "pydantic-settings",
+    "sqlmodel",
+    "structlog",
+    "uvicorn",
+]
+
+[project.scripts]
+asha-dev = "api.dev:main"
+
+[dependency-groups]
+dev = ["faker", "pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent", "api", "mock_epic"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

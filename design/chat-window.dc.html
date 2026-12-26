@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Asha chat window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#161616}a:hover{color:#5c5c58}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #0b57d0;outline-offset:2px}
+input::placeholder{color:inherit;opacity:.72}
+.app{display:flex;height:100vh;min-height:560px}
+.talk [role=log]{scrollbar-width:thin;scrollbar-color:currentColor transparent}
+.week{min-height:560px}
+.say:hover{background:#161616!important;color:#ffffff!important}
+.open:hover{background:#161616!important;color:#ffffff!important}
+@media(max-width:900px){.app{flex-direction:column;height:auto}.talk{width:auto!important;height:100vh;min-height:600px}.book{padding:24px 16px!important}.week{min-width:620px;min-height:680px}.now{font-size:28px!important}}
+</style>
+</helmet>
+<div class="app" style="font-family: 'Anek Latin', 'Noto Sans', sans-serif; font-size: 17px; line-height: 1.4; color: #161616; background: #ffffff">
+
+<main class="talk" style="width: 41%; flex: none; box-sizing: border-box; display: flex; flex-direction: column; background: {{ field }}; color: {{ ink }}">
+<header style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 22px 32px 14px">
+<h1 style="margin: 0; font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.02em">Asha</h1>
+<button onClick="{{ restart }}" style="min-height: 44px; padding: 0; border: 0; background: none; font-weight: 500; text-decoration: underline; text-underline-offset: 4px">Start over</button>
+</header>
+
+<div ref="{{ logRef }}" role="log" aria-label="Conversation" tabindex="0" style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 32px">
+<div style="margin-top: auto; padding-bottom: 26px">
+<sc-for list="{{ past }}" as="m" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 5px 0">
+<span style="font-weight: 400">{{ m.name }}</span>
+<span style="font-weight: {{ m.weight }}; overflow-wrap: anywhere">{{ m.text }}</span>
+</div>
+</sc-for>
+<div class="now" style="margin-top: 20px; font-size: 38px; line-height: 1.08; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance">{{ now }}</div>
+<sc-if value="{{ hasNote }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 12px; max-width: 420px">{{ note }}</div>
+</sc-if>
+</div>
+</div>
+
+<div style="padding: 0 32px 22px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; min-height: 46px">
+<sc-for list="{{ replies }}" as="c" hint-placeholder-count="4">
+<button class="say" onClick="{{ c.send }}" style="min-height: 46px; padding: 2px 14px 0; border: 2px solid {{ ink }}; background: transparent; font-weight: 600">{{ c.label }}</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: stretch; margin-top: 18px; border-bottom: 3px solid {{ ink }}">
+<label for="msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Your reply</label>
+<input id="msg" type="text" autocomplete="off" value="{{ draft }}" onChange="{{ onType }}" onKeyDown="{{ onKey }}" disabled="{{ ended }}" placeholder="{{ hint }}" style="flex: 1 1 auto; min-width: 0; height: 54px; box-sizing: border-box; padding: 4px 0 0; border: 0; background: transparent; font-size: 21px">
+<button onClick="{{ sendDraft }}" disabled="{{ ended }}" style="flex: none; min-width: 64px; border: 0; background: none; font-size: 21px; font-weight: 700">Send</button>
+</div>
+<p style="margin: 14px 0 0; font-size: 15px">Asha is automated, and these patients are made up. In an emergency, call your local emergency number.</p>
+</div>
+</main>
+
+<section class="book" aria-label="Clinic diary" style="flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 22px 32px 22px">
+<header style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px">
+<div>
+<h2 style="margin: 0; font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.02em">{{ doctor }}</h2>
+<div style="margin-top: 6px">{{ bookSub }}</div>
+</div>
+<button onClick="{{ toggleLog }}" aria-pressed="{{ showLog }}" style="flex: none; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 500; text-decoration: underline; text-underline-offset: 4px">{{ logLabel }}</button>
+</header>
+
+<sc-if value="{{ showBook }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1 1 0; min-height: 0; margin-top: 14px; overflow: auto">
+<div class="week" style="height: 100%; box-sizing: border-box; display: grid; grid-template-columns: 62px repeat(5, minmax(0, 1fr)); grid-template-rows: 40px repeat(18, minmax(0, 1fr))">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="5">
+<div style="grid-column: {{ d.col }}; grid-row: 1; padding: 8px 0 0 8px; font-weight: 600">{{ d.label }}</div>
+<div style="grid-column: {{ d.col }}; grid-row: 2 / 20; border-left: 1px solid #c9c8c2"></div>
+</sc-for>
+<sc-for list="{{ hours }}" as="h" hint-placeholder-count="9">
+<div style="grid-column: 1 / 7; grid-row: {{ h.row }}; border-top: {{ h.rule }}; font-size: 15px; line-height: 1; padding-top: 6px">{{ h.label }}</div>
+</sc-for>
+<div style="grid-column: 2 / 7; grid-row: 10 / 12; margin: 1px 0 0 1px; background: #ffffff; display: grid; place-items: center; font-size: 15px; color: #5c5c58">Closed for lunch</div>
+<sc-for list="{{ taken }}" as="b" hint-placeholder-count="12">
+<div style="grid-column: {{ b.col }}; grid-row: {{ b.row }}; margin: 2px 2px 1px 3px; background: #e8e7e2"></div>
+</sc-for>
+<sc-for list="{{ visits }}" as="v" hint-placeholder-count="3">
+<button class="{{ v.cls }}" onClick="{{ v.pick }}" disabled="{{ v.off }}" style="grid-column: {{ v.col }}; grid-row: {{ v.row }}; margin: 2px 2px 1px 3px; padding: 4px 8px; box-sizing: border-box; min-width: 0; overflow: hidden; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; border: {{ v.line }}; background: {{ v.bg }}; color: {{ v.fg }}">
+<span style="font-size: 24px; line-height: 1; font-weight: 700; letter-spacing: -0.02em">{{ v.time }}</span>
+<span style="font-size: 15px; line-height: 1.2; font-weight: 500">{{ v.label }}</span>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showLog }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1 1 0; min-height: 0; margin-top: 20px; overflow-y: auto; border-top: 3px solid #161616">
+<sc-for list="{{ rows }}" as="t" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 72px; gap: 16px; padding: 12px 0 9px; border-bottom: 1px solid #c9c8c2">
+<span style="font-weight: 600; overflow-wrap: anywhere">{{ t.name }}</span><span>{{ t.out }}</span><span style="text-align: right">{{ t.ms }}</span>
+</div>
+</sc-for>
+<p style="margin: 14px 0; font-size: 15px; color: #55544f">Sample timings, in milliseconds.</p>
+</div>
+</sc-if>
+
+<ol aria-label="Where this call is" style="list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 22px">
+<sc-for list="{{ steps }}" as="p" hint-placeholder-count="7">
+<li style="padding: 4px 0 2px; border-top: 5px solid {{ p.bar }}; flex: 1 1 auto; font-size: 15px; font-weight: {{ p.weight }}; color: {{ p.ink }}">{{ p.label }}</li>
+</sc-for>
+</ol>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const clock = (t) => ((Math.floor(t) + 11) % 12 + 1) + ':' + (t % 1 ? '30' : '00');
+const when = (v) => DAYS[v.d] + '\u00a0' + (4 + v.d) + '\u00a0Jan at ' + clock(v.t) + (v.t < 12 ? '\u00a0AM' : '\u00a0PM');
+const short = (v) => DAYS[v.d] + ' ' + clock(v.t);
+const CLINIC = {
+  'Primary care': {
+    doctor: 'Dr. Lena Ortiz',
+    open: [{ d: 1, t: 10 }, { d: 1, t: 14.5 }, { d: 3, t: 9 }],
+    taken: [[0, 8, 1.5], [0, 9.5, 1.5], [0, 11, 1], [0, 13, 2], [0, 16, 1], [1, 8, 1], [1, 9, 1], [1, 11, 1], [1, 13, 1.5], [1, 15.5, 1.5], [2, 8, 2], [2, 10, 1], [2, 11, 1], [2, 13, 2], [2, 15, 2], [3, 8, 1], [3, 10, 2], [3, 13, 1], [3, 14, 1.5], [3, 15.5, 1.5], [4, 8, 1], [4, 9, 1.5], [4, 10.5, 1.5], [4, 13, 2], [4, 15, 2]]
+  },
+  'Orthopedics': {
+    doctor: 'Dr. Samuel Hale',
+    open: [{ d: 2, t: 11 }, { d: 3, t: 15.5 }, { d: 4, t: 13.5 }],
+    taken: [[0, 8, 4], [0, 13, 1.5], [0, 14.5, 2.5], [1, 8, 1.5], [1, 9.5, 2.5], [1, 13, 4], [2, 8, 1.5], [2, 9.5, 1.5], [2, 13, 2], [2, 15, 2], [3, 8, 2], [3, 10, 2], [3, 13, 2.5], [3, 16.5, 0.5], [4, 8, 2.5], [4, 10.5, 1.5], [4, 13, 0.5], [4, 14.5, 2.5]]
+  }
+};
+const OLD = { d: 0, t: 15, spec: 'Primary care' };
+const FAQ = [
+  [/park/, 'Parking is free in the garage next to the main entrance.'],
+  [/hour|open|close/, 'We are open Monday to Friday, 8 AM to 5 PM.'],
+  [/bring|need for my/, 'Bring a photo ID, your insurance card and a list of your medicines.'],
+  [/insur/, 'We accept most major plans. Staff can check yours before the visit.']
+];
+const PATHS = {
+  none: ['Greeting', 'Need'],
+  book: ['Greeting', 'Need', 'Identity', 'Specialty', 'Time', 'Confirm', 'Anything else'],
+  change: ['Greeting', 'Need', 'Identity', 'Find visit', 'Change', 'Anything else'],
+  faq: ['Greeting', 'Need', 'Answer', 'Anything else'],
+  staff: ['Greeting', 'Need', 'Staff']
+};
+const HELLO = { who: 'bot', text: "Hi, I'm Asha, the clinic's automated assistant. How can I help today?" };
+const ASK_ID = 'What is your full name and date of birth?';
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.logRef = (el) => { this.log = el; };
+    this.state = {
+      draft: '', typing: false, showLog: false, stage: 'slot', path: 'book', step: 4,
+      verified: true, tries: 0, unknown: 0, spec: 'Primary care', slot: null, appt: OLD, mine: false, moving: false, action: '', alarm: false,
+      msgs: [
+        HELLO,
+        { who: 'me', text: 'I need to book a check-up' },
+        { who: 'bot', text: ASK_ID },
+        { who: 'me', text: 'Maya Fernandes, 14 March 1988' },
+        { who: 'bot', text: 'Is this for primary care or orthopedics?' },
+        { who: 'me', text: 'Primary care' },
+        { who: 'bot', text: 'Dr. Ortiz has three times open. Which suits you?' }
+      ],
+      tools: [{ name: 'find_patient', out: '1 match', ms: 142 }, { name: 'search_slots', out: '3 open times', ms: 208 }]
+    };
+  }
+  componentDidMount() { this.toEnd(); }
+  componentDidUpdate() {
+    const key = this.state.msgs.length + (this.state.typing ? 't' : '');
+    if (key !== this.seen) { this.seen = key; this.toEnd(); }
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  toEnd() { if (this.log) this.log.scrollTop = this.log.scrollHeight; }
+  restart() {
+    clearTimeout(this.timer);
+    this.setState({ draft: '', typing: false, stage: 'intent', path: 'none', step: 1, verified: false, tries: 0, unknown: 0, spec: '', slot: null, appt: OLD, mine: false, moving: false, action: '', alarm: false, msgs: [HELLO], tools: [] });
+  }
+  send(raw) {
+    const text = raw.trim();
+    if (!text || this.state.typing || this.state.stage === 'end') return;
+    this.setState((s) => ({ draft: '', typing: true, msgs: [...s.msgs, { who: 'me', text }] }));
+    this.timer = setTimeout(() => this.setState((s) => ({ typing: false, ...this.reply(s, text) })), 650);
+  }
+  reply(s, text) {
+    const t = text.toLowerCase();
+    const say = (line, next, note, tool) => ({ ...next, msgs: [...s.msgs, { who: 'bot', text: line, note }], tools: tool ? [...s.tools, tool] : s.tools });
+    const staff = (line, note) => say(line, { stage: 'end', path: 'staff', step: 2 }, note, { name: 'handoff', out: 'Summary sent to front desk', ms: 61 });
+
+    if (/chest pain|can.?t breathe|cannot breathe|stroke|suicid|overdose|bleeding heavily/.test(t))
+      return say('Call your local emergency number now.', { stage: 'end', path: 'staff', step: 2, alarm: true }, 'This may be an emergency. I have stopped the booking and sent this to staff.', { name: 'emergency_check', out: 'Matched, sent to staff', ms: 2 });
+    if (/person|human|staff|someone|representative/.test(t))
+      return staff('Connecting you to the front desk.', s.verified ? "They will see what you've told me, so you won't need to repeat it." : "They will see what you've told me and check who you are.");
+
+    const askSpec = () => say('Is this for primary care or orthopedics?', { stage: 'spec', path: 'book', step: 3, verified: true, moving: false, slot: null });
+    const askChange = () => s.appt
+      ? say('You have ' + when(s.appt) + '. Move it or cancel it?', { stage: 'change', path: 'change', step: 4, verified: true, mine: true, spec: s.appt.spec, slot: null }, '', { name: 'list_appointments', out: '1 upcoming', ms: 133 })
+      : say('You have no upcoming visits. Would you like to book one?', { stage: 'more', path: 'change', step: 5, verified: true }, '', { name: 'list_appointments', out: 'None found', ms: 128 });
+    const offer = (spec, more) => say(CLINIC[spec].doctor.replace(/ \w+ /, ' ') + ' has three times open. Which suits you?', { stage: 'slot', spec, slot: null, step: 4, ...more }, '', { name: 'search_slots', out: '3 open times', ms: 197 });
+
+    if (s.stage === 'intent' || s.stage === 'more') {
+      if (s.stage === 'more' && /^(no\b|nope|that.?s all|nothing)/.test(t)) return say('Thanks for calling. Take care.', { stage: 'end', step: PATHS[s.path].length });
+      const hit = FAQ.find(([re]) => re.test(t));
+      const change = /cancel|change|move|reschedul/.test(t);
+      if (change || /book|appointment|check|visit|see a doctor/.test(t)) {
+        if (s.verified) return change ? askChange() : askSpec();
+        return say(ASK_ID, { stage: 'id', path: change ? 'change' : 'book', step: 2, unknown: 0 });
+      }
+      if (hit) return say(hit[1], { stage: 'more', path: 'faq', step: 3, unknown: 0 }, 'Anything else I can help with?', { name: 'search_faq', out: '1 answer found', ms: 88 });
+      if (s.stage === 'more' && /^(yes|yeah|sure)/.test(t)) return say('What else do you need?', { stage: 'intent', path: 'none', step: 1 });
+      if (s.unknown) return staff('Connecting you to the front desk.', "I'm not sure I can help with that, but they can.");
+      return say('Would you like to book, change a visit, or ask a question?', { stage: 'intent', path: 'none', step: 1, unknown: 1 });
+    }
+    if (s.stage === 'id') {
+      if (!(/[a-z]{2,}\s+[a-z]{2,}/.test(t) && /\d/.test(t))) return s.tries
+        ? staff('Connecting you to the front desk.', "I couldn't confirm who you are, so a person will help.")
+        : say('I need both your full name and date of birth, please.', { tries: 1 }, '', { name: 'find_patient', out: 'No match', ms: 139 });
+      const next = s.path === 'change' ? askChange() : askSpec();
+      return { ...next, tools: [...s.tools, { name: 'find_patient', out: '1 match', ms: 142 }, ...next.tools.slice(s.tools.length)] };
+    }
+    if (s.stage === 'spec') {
+      if (/ortho|bone|knee|joint|back/.test(t)) return offer('Orthopedics');
+      if (/primary|check|general|family/.test(t)) return offer('Primary care');
+      return staff('Connecting you to the right team.', "I can't book that specialty myself.");
+    }
+    if (s.stage === 'slot') {
+      if (/none|neither|other|later/.test(t)) return staff('Connecting you to the front desk.', 'They can look further ahead in the diary.');
+      const open = CLINIC[s.spec].open;
+      const pick = open.find((v) => t.includes(clock(v.t))) || (open.filter((v) => t.includes(DAYS[v.d].toLowerCase())).length === 1 && open.find((v) => t.includes(DAYS[v.d].toLowerCase())));
+      if (!pick) return say('Which of the three open times would you like?', {});
+      return say(when(pick) + '. Shall I ' + (s.moving ? 'move you there?' : 'book it?'), { stage: 'confirm', slot: pick, step: s.moving ? 4 : 5, action: s.moving ? 'move' : 'book' });
+    }
+    if (s.stage === 'change') {
+      if (/cancel/.test(t)) return say('Cancel ' + when(s.appt) + '?', { stage: 'confirm', action: 'cancel' });
+      if (/move|change|resched/.test(t)) return offer(s.appt.spec, { moving: true });
+      return say('Move it or cancel it?', {});
+    }
+    const last = PATHS[s.path].length - 1;
+    if (/^(no\b|nope|wait)/.test(t)) return s.action === 'cancel' ? say('Okay, your visit stays as it is.', { stage: 'more', step: last }, 'Anything else I can help with?') : offer(s.spec);
+    if (!/^(yes|yeah|yep|ok|sure|please|confirm)/.test(t)) return say('Is that a yes or a no?', {});
+    if (s.action === 'cancel') return say('Your visit is cancelled.', { stage: 'more', step: last, appt: null, mine: false }, 'Anything else I can help with?', { name: 'cancel_appointment', out: 'Cancelled, time freed', ms: 176 });
+    return say('See you ' + when(s.slot) + '.', { stage: 'more', step: last, moving: false, appt: { ...s.slot, spec: s.spec }, mine: true, slot: null }, (s.action === 'move' ? 'Your visit is moved.' : "You're booked.") + ' Anything else I can help with?', { name: s.action === 'move' ? 'reschedule' : 'book_appointment', out: 'Confirmed', ms: 231 });
+  }
+  renderVals() {
+    const s = this.state;
+    const ended = s.stage === 'end';
+    const clinic = CLINIC[s.spec];
+    const sets = {
+      intent: ['Book a visit', 'Change or cancel', 'Where do I park?', 'Talk to a person'],
+      id: ['Maya Fernandes, 14 March 1988', 'Talk to a person'],
+      spec: ['Primary care', 'Orthopedics', 'Something else'],
+      slot: clinic ? [...clinic.open.map(short), 'None of these'] : [],
+      change: ['Move it', 'Cancel it'], confirm: ['Yes', 'No'],
+      more: ["No, that's all", 'Book a visit', 'Change or cancel', 'What should I bring?'], end: []
+    };
+    const lastMsg = s.msgs[s.msgs.length - 1];
+    const past = s.typing ? s.msgs : s.msgs.slice(0, -1);
+    const place = (d, t, len) => ({ col: d + 2, row: ((t - 8) * 2 + 2) + ' / span ' + len * 2 });
+    const mine = s.mine && s.appt && s.appt.spec === s.spec ? s.appt : null;
+    const same = (a, b) => a && b && a.d === b.d && a.t === b.t;
+    const visits = [];
+    if (clinic) {
+      const live = s.stage === 'slot' && !s.typing;
+      if (s.stage === 'slot') clinic.open.filter((v) => !same(v, mine)).forEach((v) => visits.push({ ...place(v.d, v.t, 1), time: clock(v.t), label: 'Open', cls: 'open', off: !live, bg: '#ffc21a', fg: '#161616', line: '2px solid #ffc21a', pick: () => this.send(short(v)) }));
+      if (s.slot) visits.push({ ...place(s.slot.d, s.slot.t, 1), time: clock(s.slot.t), label: 'Held for you', cls: '', off: true, bg: '#ffffff', fg: '#161616', line: '3px dashed #161616', pick: null });
+      if (mine) visits.push({ ...place(mine.d, mine.t, 1), time: clock(mine.t), label: 'Your visit', cls: '', off: true, bg: '#161616', fg: '#ffffff', line: '2px solid #161616', pick: null });
+    }
+    const path = PATHS[s.path];
+    return {
+      field: s.alarm ? '#c4161c' : '#ffc21a', ink: s.alarm ? '#ffffff' : '#161616',
+      past: past.map((m) => ({ name: m.who === 'me' ? 'You' : 'Asha', weight: m.who === 'me' ? 700 : 400, text: m.text })),
+      now: s.typing ? 'One moment.' : lastMsg.text,
+      note: s.typing ? '' : lastMsg.note || '', hasNote: !s.typing && !!lastMsg.note,
+      replies: s.typing ? [] : sets[s.stage].map((label) => ({ label, send: () => this.send(label) })),
+      draft: s.draft, ended, hint: ended ? 'This call has ended' : 'Or type your reply', logRef: this.logRef,
+      doctor: s.showLog ? 'Agent log' : clinic ? clinic.doctor : 'Clinic diary',
+      bookSub: s.showLog ? 'What Asha knows and what it has done' : clinic ? s.spec + ', 4 to 8 January 2027. Grey times are taken.' : 'Open times appear here once Asha looks them up',
+      showLog: s.showLog, showBook: !s.showLog, logLabel: s.showLog ? 'Back to diary' : 'Agent log',
+      days: DAYS.map((d, i) => ({ label: d + ' ' + (4 + i), col: i + 2 })),
+      hours: Array.from({ length: 9 }, (_, i) => ({ row: i * 2 + 2, label: clock(i + 8), rule: i ? '1px solid #c9c8c2' : '3px solid #161616' })),
+      taken: clinic ? [...clinic.taken, ...(s.appt && s.appt.spec === s.spec && !mine ? [[s.appt.d, s.appt.t, 1]] : [])].map(([d, t, len]) => place(d, t, len)) : [],
+      visits,
+      rows: [
+        { name: 'Identity', out: s.verified ? 'Verified' : s.tries ? 'Failed once' : 'Not verified', ms: '' },
+        { name: 'Specialty', out: s.spec || 'Not set', ms: '' },
+        { name: 'Time held', out: s.slot ? when(s.slot) : 'None', ms: '' },
+        ...s.tools.map((x) => ({ ...x, ms: String(x.ms) }))
+      ],
+      steps: path.map((label, i) => ({ label, bar: i < s.step ? '#161616' : i === s.step ? '#ffc21a' : '#dddcd6', weight: i === s.step ? 700 : 500, ink: i <= s.step ? '#161616' : '#5c5c58' })),
+      restart: () => this.restart(),
+      toggleLog: () => this.setState((x) => ({ showLog: !x.showLog })),
+      onType: (e) => this.setState({ draft: e.target.value }),
+      onKey: (e) => { if (e.key === 'Enter') this.send(this.state.draft); },
+      sendDraft: () => this.send(this.state.draft)
+    };
+  }
+}
+</script>
+</body>
+</html>

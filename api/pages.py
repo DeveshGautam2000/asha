@@ -8,10 +8,11 @@ from pathlib import Path
 from string import Template
 
 from fastapi import APIRouter
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
 
 PARTS = Path(__file__).resolve().parent.parent / "ui" / "pages"
 PATIENT_LINKS = {
+    "visits": '<a href="/visits">My visits</a>',
     "talk": '<a href="/talk">Talk to Asha</a>',
     "call": '<a href="tel:5550142">Call 555-0142</a>',
 }
@@ -29,10 +30,10 @@ def part(file: str, /, **values: str) -> str:
     return Template((PARTS / f"{file}.html").read_text(encoding="utf-8")).substitute(values)
 
 
-def patient_page(title: str, content: str, links: list[str], status: int = 200) -> HTMLResponse:
+def patient_page(title: str, content: str, links: list[str], status: int = 200, footer: str = "") -> HTMLResponse:
     shown = "\n  ".join(PATIENT_LINKS[name] for name in links)
     head = part("head", title=escape(f"{title} - Asha"))
-    return HTMLResponse(part("patient", head=head, links=shown, content=content), status)
+    return HTMLResponse(part("patient", head=head, links=shown, content=content, footer=footer), status)
 
 
 def staff_page(path: str, content: str) -> HTMLResponse:
@@ -53,8 +54,19 @@ router = APIRouter(include_in_schema=False)
 
 
 @router.get("/")
-def home() -> RedirectResponse:
-    return RedirectResponse("/talk")  # until A-2 adds the home page
+def home() -> HTMLResponse:
+    content = part("home", arrow=part("arrow").strip())
+    return patient_page("Book your clinic visit", content, ["visits", "call"], footer=part("footer"))
+
+
+@router.get("/visits")
+def visits() -> HTMLResponse:
+    return patient_page("My visits", part("not-built", name="My visits"), ["talk", "call"])  # until A-7
+
+
+@router.get("/staff/sign-in")
+def staff_sign_in() -> HTMLResponse:
+    return patient_page("Staff sign in", part("not-built", name="Staff sign in"), ["talk", "call"])  # until A-8
 
 
 @router.get("/talk")

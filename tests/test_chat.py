@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from agent import tools
 from agent.llm import LLMError
-from agent.nodes import booking, changing, intent
+from agent.nodes import booking, changing, faq, intent
 from agent.prompts import CANT_READ, CANT_READ_NOTE
 from api import calls
 from api.main import UI_DIR, app
@@ -290,3 +290,30 @@ def test_the_page_offers_each_visit_as_a_button(caller):
     assert caller.replies == ["Mon 4 Jan, 3:00 PM", "Tue 5 Jan, 10:00 AM"]
     second = caller.last["quick_replies"][1]
     assert caller.say(second["label"], slot_id=second["slot_id"]) == "You have Tue 5 Jan at 10:00 AM. Move it or cancel it?"
+
+
+# The home page's choices (A-2). None of them may use the model.
+
+@pytest.mark.parametrize("choice, path, step", [
+    ("Book a visit", "new_appointment", "identity"),
+    ("Change or cancel", "change_cancel", "identity"),
+    ("Ask a question", "none", "need"),
+    ("Talk to a person", "human", "staff"),
+])
+def test_each_home_choice_opens_on_its_step(caller, no_model, choice, path, step):
+    caller.say(choice)
+    assert (caller.state["path"], caller.state["step"]) == (path, step)
+
+
+def test_a_question_is_asked_for_then_answered(caller, no_model, monkeypatch):
+    monkeypatch.setattr(faq, "search_faq", lambda question: f"Answer to: {question}")
+    assert caller.say("Ask a question") == "What would you like to know?"
+    choices = caller.replies
+    assert choices == [
+        "Where do I park?", "When are you open?", "What should I bring?", "Do you take my insurance?", "Talk to a person",
+    ]
+    for question in choices[:-1]:
+        assert caller.say(question) == f"Answer to: {question}"
+        assert "Anything else I can help with?" in caller.note
+        caller.say("Ask a question")
+    assert caller.say("I have crushing chest pain") and caller.state["emergency"]

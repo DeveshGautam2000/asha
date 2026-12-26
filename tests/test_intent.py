@@ -66,7 +66,7 @@ def test_buttons_do_not_use_the_model(model, call, text, expected):
 
 
 def test_every_button_that_makes_a_request_is_known():
-    labels = {label.lower() for step in ("need", "anything_else") for label in CHOICES[step]}
+    labels = {label.lower() for step in ("need", "question", "anything_else") for label in CHOICES[step]}
     assert labels - {"no, that's all"} == set(BUTTONS)  # US-2.5 handles "No, that's all"
 
 

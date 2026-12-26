@@ -21,7 +21,7 @@ from agent.nodes.faq import answer_question
 from agent.nodes.greeting import greet
 from agent.nodes.handoff import hand_off, stop_for_emergency
 from agent.nodes.identity import ask_identity, check_identity
-from agent.nodes.intent import clarify, next_request, understand
+from agent.nodes.intent import ask_question, clarify, is_question_button, next_request, understand
 from agent.nodes.outage import or_staff
 from agent.nodes.wrap_up import (
     ask_anything_else,
@@ -66,6 +66,8 @@ def first_step(state: CallState) -> str:
         return "check_identity"
     if state.awaiting:
         return ANSWERS[state.awaiting].__name__
+    if is_question_button(state.messages[-1].text):
+        return "ask_question"
     if state.asked_anything_else:
         text = state.messages[-1].text
         if is_closing(text):
@@ -111,7 +113,7 @@ def after_branch(state: CallState) -> str:
 def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
     graph = StateGraph(CallState)
     for node in (
-        greet, understand, clarify, next_request, ask_identity, check_identity,
+        greet, understand, clarify, ask_question, next_request, ask_identity, check_identity,
         ask_anything_else, ask_what_else, say_goodbye, hand_off, stop_for_emergency,
     ):
         graph.add_node(node.__name__, traced(node.__name__, or_staff(node)))
@@ -125,7 +127,7 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
     graph.add_conditional_edges(
         START, first_step,
         [
-            "greet", "stop_for_emergency", "check_identity", "say_goodbye", "ask_what_else", "understand",
+            "greet", "stop_for_emergency", "check_identity", "say_goodbye", "ask_what_else", "ask_question", "understand",
             *(answer.__name__ for answer in ANSWERS.values()),
         ],
     )
@@ -133,7 +135,7 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
     graph.add_conditional_edges("next_request", after_next_request, ["ask_identity", *branches, "hand_off"])
     graph.add_conditional_edges("check_identity", after_check_identity, [*branches, "hand_off", END])
     for node in (
-        "greet", "clarify", "ask_identity", "ask_anything_else", "ask_what_else", "say_goodbye", "hand_off",
+        "greet", "clarify", "ask_question", "ask_identity", "ask_anything_else", "ask_what_else", "say_goodbye", "hand_off",
         "stop_for_emergency",
     ):
         graph.add_edge(node, END)

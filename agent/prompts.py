@@ -8,6 +8,7 @@ ASK_IDENTITY = "What is your full name and date of birth?"
 IDENTITY_INCOMPLETE = "I need both your full name and date of birth, please."
 IDENTITY_NOT_FOUND = "I couldn't find a match. Please give me your full name and date of birth again."
 
+ASK_QUESTION = "What would you like to know?"
 ANYTHING_ELSE = "Anything else I can help with?"
 WHAT_ELSE = "What else do you need?"
 GOODBYE = "Thanks for calling. Take care."

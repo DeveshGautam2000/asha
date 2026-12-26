@@ -174,3 +174,13 @@ def test_a_new_enough_windows_is_left_alone(monkeypatch, tmp_path):
     monkeypatch.setattr(windows_runtime, "installed_version", lambda: (14, 40))
     assert windows_runtime.load_newer_runtime(tmp_path / "runtime") is False
     assert not (tmp_path / "runtime").exists()
+
+
+def test_the_suggested_questions_all_find_their_answer(real_search):
+    expected = {
+        "Where do I park?": "parking.md", "When are you open?": "hours.md",
+        "What should I bring?": "what-to-bring.md", "Do you take my insurance?": "insurance.md",
+    }
+    for question, file in expected.items():
+        section, score = real_search(question)
+        assert section.file == file and score >= MIN_SCORE, question

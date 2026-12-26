@@ -1,6 +1,6 @@
 """Turns a call into what the chat page shows. The shape is defined in SPEC.md section 9."""
 
-from agent.prompts import ANYTHING_ELSE, CANT_READ, CANT_READ_NOTE
+from agent.prompts import ANYTHING_ELSE, ASK_QUESTION, CANT_READ, CANT_READ_NOTE
 from agent.state import CallState
 from agent.times import dated
 from agent.tools import EHRError, clinician_week, list_appointments
@@ -9,6 +9,7 @@ from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, 
 PERSON = "Talk to a person"
 CHOICES = {
     "need": ["Book a visit", "Change or cancel", "Where do I park?", "Talk to a person"],
+    "question": ["Where do I park?", "When are you open?", "What should I bring?", "Do you take my insurance?", PERSON],
     "identity": ["Maya Fernandes, 14 March 1988", "Talk to a person"],
     "specialty": ["Primary care", "Orthopedics", "Something else"],
     "visit_reason": ["Knee", "Back", "Shoulder", "Somewhere else"],
@@ -20,6 +21,7 @@ CHOICES = {
 }
 # The rest have the same name on the page.
 STEPS = {
+    "question": "need",
     "visit_reason": "specialty", "time": "choose_time", "which_visit": "find_visit", "change": "change_visit",
     "confirm_cancel": "confirm", "book_instead": "anything_else",
 }
@@ -41,7 +43,7 @@ def question(state: CallState) -> str:
         return "staff" if state.handoff_reason else "ended"
     if state.awaiting:
         return state.awaiting
-    return "anything_else" if state.messages[-1].text == ANYTHING_ELSE else "need"
+    return {ANYTHING_ELSE: "anything_else", ASK_QUESTION: "question"}.get(state.messages[-1].text, "need")
 
 
 def quick_replies(state: CallState) -> list[QuickReply]:
@@ -58,7 +60,7 @@ def progress(state: CallState) -> CallProgress:
     path = state.intent or "none"
     if state.handoff_reason:
         path = "human"
-    elif asked == "need" or path == "unknown":
+    elif asked in ("need", "question") or path == "unknown":
         path = "none"
     identity = "failed_once" if state.verification_attempts else "not_verified"
     return CallProgress(

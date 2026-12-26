@@ -24,7 +24,13 @@ const SLOW_MS = 4000; // then say that Asha is still working
 const PLACEHOLDER = "Or type your reply";
 const phone = matchMedia("(max-width: 900px)"); // the same width as in talk.css
 
+// The home page's choices open /talk?need=..., which presses the matching button once Asha has said hello.
+const NEEDS = new Map([
+  ["book", "Book a visit"], ["change", "Change or cancel"], ["question", "Ask a question"], ["person", "Talk to a person"],
+]);
+
 let callId;
+let firstTurn = NEEDS.get(new URLSearchParams(location.search).get("need"));
 let request = null; // the one in progress, if any
 let ended = false;
 let diary = null;
@@ -156,6 +162,11 @@ async function ask(url, body) {
 
   if (reply) {
     showReply(reply);
+    if (firstTurn) {
+      const text = firstTurn;
+      firstTurn = null;
+      say(text);
+    }
   } else {
     const problem = addLine("Asha", "Sorry, something went wrong.");
     showChoices([{
@@ -345,4 +356,5 @@ $("toggle").addEventListener("click", () => {
   showLog = !showLog;
   drawHeading();
 });
+if (location.search) history.replaceState(null, "", location.pathname); // so refreshing doesn't ask again
 startOver();

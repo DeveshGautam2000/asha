@@ -3,7 +3,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from agent.llm import about_last_message, ask_json
-from agent.prompts import CLARIFY_NEED, FIND_REQUESTS
+from agent.prompts import ASK_QUESTION, CLARIFY_NEED, FIND_REQUESTS
 from agent.state import CallState, Intent, Message, Request
 
 # The chat page's suggested replies. Handled here, so they don't use up the model's daily limit.
@@ -12,6 +12,8 @@ BUTTONS: dict[str, Intent] = {
     "change or cancel": "change_cancel",
     "where do i park?": "faq",
     "what should i bring?": "faq",
+    "when are you open?": "faq",
+    "do you take my insurance?": "faq",
     "talk to a person": "human",
 }
 
@@ -25,9 +27,21 @@ class FoundRequests(BaseModel):
     requests: list[Request]
 
 
+def button(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def is_question_button(text: str) -> bool:
+    return button(text) == "ask a question"
+
+
+def ask_question(state: CallState) -> dict:
+    return {"messages": [Message(role="asha", text=ASK_QUESTION)]}
+
+
 def find_requests(state: CallState) -> FoundRequests:
     text = state.messages[-1].text
-    if intent := BUTTONS.get(" ".join(text.lower().split())):
+    if intent := BUTTONS.get(button(text)):
         return FoundRequests(emergency=False, requests=[Request(intent=intent, text=text)])
     return ask_json(about_last_message(state, FIND_REQUESTS), FoundRequests)
 

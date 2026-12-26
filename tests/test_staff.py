@@ -220,3 +220,11 @@ def test_the_page_can_never_put_the_password_in_the_address(browser):
 def test_the_readme_is_honest_about_the_security():
     readme = (UI_DIR.parent / "README.md").read_text(encoding="utf-8")
     assert "This is demo security, not enough for a real clinic." in readme
+
+
+@pytest.mark.parametrize("path", ["/staff", "/staff/diary", "/staff/calls", "/staff/answers", "/staff/tests"])
+def test_no_page_uses_an_id_twice(epic, staff_store, path):
+    browser = TestClient(app)
+    assert browser.post("/api/staff/sign-in", json=STAFF).status_code == 204
+    ids = re.findall(r'\sid="([^"]+)"', browser.get(path).text)
+    assert "main" in ids and len(ids) == len(set(ids))

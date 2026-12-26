@@ -28,7 +28,8 @@ STAFF_PAGES = {
     "/staff/answers": "Answers",
     "/staff/tests": "Tests",
 }
-BUILT = {"/staff": "desk", "/staff/diary": "diary", "/staff/calls": "calls"}  # the others say they aren't built yet
+# The others say they aren't built yet.
+BUILT = {"/staff": "desk", "/staff/diary": "diary", "/staff/calls": "calls", "/staff/answers": "answers"}
 
 
 def part(file: str, /, **values: str) -> str:

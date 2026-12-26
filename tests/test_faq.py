@@ -5,7 +5,7 @@ import pytest
 
 from agent import faq_rag, windows_runtime
 from agent.config import get_settings
-from agent.faq_rag import MIN_SCORE, nearest as real_nearest, sections
+from agent.faq_rag import MIN_SCORE, likeness as real_likeness, nearest as real_nearest, sections
 from agent.graph import start_call, take_turn
 from agent.nodes import intent
 from agent.nodes.faq import MEDICAL
@@ -184,3 +184,13 @@ def test_the_suggested_questions_all_find_their_answer(real_search):
     for question, file in expected.items():
         section, score = real_search(question)
         assert section.file == file and score >= MIN_SCORE, question
+
+
+def test_the_real_search_uses_what_staff_wrote(real_search, monkeypatch):
+    monkeypatch.setattr(faq_rag, "likeness", real_likeness)
+    faq_rag.use_answers({"Do you give travel vaccines?": "Yes.", "Where do I park?": "Behind the clinic."})
+    section, score = real_search("do you give vaccinations for travelling abroad")
+    assert section.answer == "Yes." and score >= section.min_score
+    section, score = real_search("Do you do flu jabs?")  # close, but a different question
+    assert score < section.min_score
+    assert real_search("where can I leave my car")[0].answer == "Behind the clinic."

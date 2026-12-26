@@ -12,13 +12,14 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as AnyHTTPException
 
 from agent.faq_rag import warm_up
-from api import desk, diary, history, pages, staff, talk, visits
+from api import answers, desk, diary, history, pages, staff, talk, visits
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    answers.load()
     # In the background, so the page is ready at once.
     Thread(target=warm_up, daemon=True).start()
     yield
@@ -39,6 +40,7 @@ app.include_router(staff.router)
 app.include_router(desk.router)
 app.include_router(diary.router)
 app.include_router(history.router)
+app.include_router(answers.router)
 app.include_router(pages.router)
 
 

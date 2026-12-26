@@ -1,4 +1,5 @@
 import json
+import re
 import logging
 from datetime import date, timedelta
 
@@ -31,6 +32,7 @@ def lines(capsys):
 
 
 def assert_private(text):
+    text = re.sub(r'"timestamp": "[^"]*"', "", text)  # its fractions of a second can look like a year
     leaked = [detail for detail in PRIVATE if detail in text.lower()]
     assert not leaked, f"{leaked} in {text}"
 

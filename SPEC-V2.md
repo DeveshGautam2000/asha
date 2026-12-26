@@ -293,3 +293,11 @@ Where this section and the rest of the spec disagree, this section wins.
   patient replaces the real name and date of birth. "expect" says what happened, for the reviewer to correct. Rating a
   call twice never overwrites a draft.
 - **"Review the call"** is now in the Diary for visits Asha booked, if the call was saved.
+- **Answers (B-2):** what staff write is saved in Asha's database, over the answers in `faq/`, which stay as they are.
+  Practice conversations only use `faq/`, so editing an answer can't make them fail.
+- **Unanswered questions:** `unanswered` has a row for each time a question was asked, not a total, so that the last 7 days
+  can be counted. Dates and phone numbers in them are masked. A question leaves the list once Asha can answer it.
+- **A closer match** (0.65, not 0.6) is needed for questions staff answer, and for grouping. They have one wording, and
+  "Do you give travel vaccines?" and "Do you do flu jabs?" score 0.6.
+- **Length:** an answer can have 30 words and two sentences. "Anything else I can help with?" follows it, so a reply with a
+  long answer can come to 36 words.

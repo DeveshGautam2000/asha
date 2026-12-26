@@ -28,6 +28,11 @@ def nearest_by_words(question):
     )
 
 
+def alike_by_words(first, second):
+    one, two = (set(re.findall(r"[a-z]+", text.lower())) for text in (first, second))
+    return len(one & two) / max(len(one | two), 1)
+
+
 @pytest.fixture(autouse=True)
 def no_real_services(monkeypatch):
     """Tests never call OpenRouter or a running mock Epic, whatever .env says."""
@@ -39,6 +44,8 @@ def no_real_services(monkeypatch):
     monkeypatch.setattr("agent.tools.get_client", refuse)
     monkeypatch.setattr("agent.tools.sleep", lambda seconds: None)
     monkeypatch.setattr("agent.faq_rag.nearest", nearest_by_words)
+    monkeypatch.setattr("agent.faq_rag.likeness", alike_by_words)
+    monkeypatch.setattr("agent.faq_rag.written", {})
     monkeypatch.setattr("api.store.get_engine", refuse)
 
 

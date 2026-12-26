@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request, Response
 
 from agent.llm import LLMError
-from api import calls, desk, history, sessions
+from api import answers, calls, desk, history, sessions
 from api.calls import Call
 from api.schemas import BackRequest, TalkRequest, TalkResponse
 from api.screens import CANT_READ, LOST, STEP_NUMBERS, chosen, conversation, screen
@@ -55,6 +55,7 @@ def talk(request: TalkRequest, browser: Request, response: Response) -> TalkResp
     shown = answer(request, call)
     desk.report(call)
     history.record(call)
+    answers.record(call)
     remember_patient(before, call, browser, response)
     return shown
 
@@ -95,4 +96,5 @@ def back(request: BackRequest, browser: Request, response: Response) -> TalkResp
         shown = show(call)
     desk.report(call)
     history.record(call)
+    answers.record(call)
     return shown

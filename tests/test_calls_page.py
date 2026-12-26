@@ -283,7 +283,7 @@ def test_logs_have_no_names_or_words(nadia, capsys):
     rate(nadia, talk(*BOOKING, DONE), "bad")
     written = "".join(capsys.readouterr())
     assert "call_rated" in written
-    assert not any(word in written for word in ("Maya", "Fernandes", "1988", "10:00 AM"))
+    assert not any(word in written for word in ("Maya", "Fernandes", "14 March", "10:00 AM"))
 
 
 def test_the_page(nadia):

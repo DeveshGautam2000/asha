@@ -99,6 +99,27 @@ class CallTurn(AshaTable, table=True):
     created_at: datetime
 
 
+class Answer(AshaTable, table=True):
+    """Written by staff. The answers that come with Asha are in faq/."""
+
+    __tablename__ = "answers"
+
+    id: int | None = Field(default=None, primary_key=True)
+    question: str = Field(unique=True)
+    answer: str
+    updated_at: datetime
+
+
+class Unanswered(AshaTable, table=True):
+    """A question that Asha sent to staff. Each time it is asked is kept, so that they can be counted by date."""
+
+    __tablename__ = "unanswered"
+
+    call_id: str = Field(primary_key=True)  # the call ends there, so there is only one in each
+    question: str
+    asked_at: datetime = Field(index=True)
+
+
 def connect(url: str, **options) -> Engine:
     engine = create_engine(url, connect_args={"check_same_thread": False}, **options)
     AshaTable.metadata.create_all(engine)

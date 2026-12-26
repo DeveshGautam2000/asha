@@ -3,7 +3,7 @@
 from agent.logs import tool_call
 from agent.nodes.intent import BUTTONS
 from agent.prompts import EMERGENCY, EMERGENCY_NOTE, HANDOFF_NOTES, NOT_VERIFIED_NOTE, UNCONFIRMED_NOTE, connecting_to
-from agent.state import CallState, Message
+from agent.state import Alert, CallState, Message
 from agent.teams import FRONT_DESK, NURSES, specialty_team
 from agent.times import spoken
 
@@ -82,7 +82,10 @@ def summarise(state: CallState, team: str) -> str:
     if state.unconfirmed:
         check = f"lease check the diary, as {state.unconfirmed} may or may not have gone through"
         done = f"{done}; p{check}" if state.done else f"P{check}"
-    return f"{who} {need(state, team)} {done}."
+    earlier = "".join(
+        f" Earlier in this call: possible emergency{quote(alert.said)}, {alert.team} was alerted." for alert in state.alerts
+    )
+    return f"{who} {need(state, team)} {done}.{earlier}"
 
 
 def end_with_staff(state: CallState, team: str) -> dict:
@@ -111,4 +114,6 @@ def stop_for_emergency(state: CallState) -> dict:
     """Drop everything and send the patient to emergency services."""
     state = state.model_copy(update={"handoff_reason": "emergency"})
     message = Message(role="asha", text=EMERGENCY, note=EMERGENCY_NOTE)
-    return {**end_with_staff(state, FRONT_DESK), "handoff_reason": "emergency", "messages": [message]}
+    ending = end_with_staff(state, FRONT_DESK)
+    alert = Alert(team=FRONT_DESK, summary=ending["handoff_summary"], said=last_said(state))
+    return {**ending, "handoff_reason": "emergency", "alerts": [*state.alerts, alert], "messages": [message]}

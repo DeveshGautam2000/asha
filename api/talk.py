@@ -39,6 +39,9 @@ def talk(request: TalkRequest) -> TalkResponse:
         if request.choice and request.choice.startswith("change-"):
             calls.change(call, request.choice.removeprefix("change-"))
             return show(call)
+        if request.choice and call.state.handoff_reason == "emergency":
+            calls.after_emergency(call, request.choice)
+            return show(call)
         said = chosen(call.state, request.choice) if request.choice else (request.text, None)
         if said is None or said[0] is None:
             return show(call)

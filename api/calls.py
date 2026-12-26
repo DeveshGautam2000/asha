@@ -9,7 +9,7 @@ from agent.nodes.booking import start_booking
 from agent.nodes.identity import change_patient
 from agent.state import CallState, Message
 from api.schemas import VisitSoFar
-from api.screens import just_said, screen, visit_so_far
+from api.screens import NOT_EMERGENCY, PERSON, just_said, screen, visit_so_far
 
 MAX_CALLS = 500
 MAX_STEPS_BACK = 30
@@ -69,16 +69,29 @@ def same_step(before: CallState, after: CallState) -> bool:
 
 
 def back(call: Call) -> None:
-    if not can_go_back(call):
-        return
+    if can_go_back(call):
+        return_to_last_step(call, Message(role="patient", text="Back"))
+
+
+def after_emergency(call: Call, choice: str) -> None:
+    """The red screen's two ways on. Either way, the front desk keeps the alert."""
+    if choice == NOT_EMERGENCY.id:
+        return_to_last_step(call, Message(role="patient", text=NOT_EMERGENCY.label))
+    elif choice == PERSON.id:
+        return_to_last_step(call)
+        take(call, PERSON.label, None)
+
+
+def return_to_last_step(call: Call, *said: Message) -> None:
     *call.earlier, before = call.earlier
     now = call.state
     call.state = before.model_copy(update={
         # Everything said is kept for staff, and Asha asks the earlier question again.
-        "messages": [*now.messages, Message(role="patient", text="Back"), *just_said(before)],
+        "messages": [*now.messages, *said, *just_said(before)],
         # Going back must not give anyone more tries at guessing a date of birth.
         "verification_attempts": max(now.verification_attempts, before.verification_attempts),
         "done": now.done,
+        "alerts": now.alerts,
         "unclear_count": 0,
         "tool_calls": [],
     })

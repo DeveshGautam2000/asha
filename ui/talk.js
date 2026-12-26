@@ -101,7 +101,8 @@ function drawAnswers() {
     return [tips, row(...buttons, link("btn btn-secondary", "See my visits", "/visits"))];
   }
   if (screen.ended) {
-    if (["staff", "sos"].includes(screen.step)) return [];
+    if (screen.step === "staff") return [];
+    if (screen.step === "sos") return [row(...screen.choices.map((choice) => button("btn btn-secondary btn-long", choice.label, choose(choice))))];
     return [row(button("btn btn-primary", "Start again", startAgain), link("btn btn-secondary", "Go to the home page", "/"))];
   }
   const cards = make("div", "choices");
@@ -160,7 +161,7 @@ function draw(typed) {
 
   ownWords.hidden = !screen.can_type;
   message.placeholder = screen.step === "time" ? "For example, Thursday morning" : "For example, I need a check-up";
-  $("person").disabled = screen.ended;
+  $("person").disabled = screen.ended && screen.step !== "sos";
 
   // Keep keyboard users where they were typing, or put them at the start of the new step.
   if (typed && screen.can_type) message.focus();

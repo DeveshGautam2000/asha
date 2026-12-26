@@ -245,3 +245,6 @@ Where this section and the rest of the spec disagree, this section wins.
   else's visit once they are verified. The clinic can't change while moving a visit.
 - **"What we've said"** shows "Name and date of birth given" instead of the answer to the identity question.
 - **The patient's name** comes from the record for the panel. It is never logged or added to what the model is sent.
+- **Help at any time (A-5):** each emergency is added to the call's `alerts` when it happens. Going back, or asking for a
+  person from the red screen, never removes it, and a later handoff summary mentions it. A-9 shows alerts to staff.
+- **"Larger text"** is on the Talk page only, as drawn. It enlarges everything below the header.

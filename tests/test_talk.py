@@ -267,6 +267,8 @@ def test_everything_said_is_kept_when_going_back(caller):
     assert after[: len(before)] == before and after[len(before)] == "Back"
 
 
+GO_BACK = "This isn't an emergency, go back"
+
 # Buttons and typing (AC6)
 
 STEPS = [
@@ -415,7 +417,7 @@ def test_an_emergency_stops_the_call_at_any_step(caller, no_model, before):
     caller.do(*before)
     assert caller.type("Actually, I have chest pain") == "sos"
     assert caller.line == "Call your local emergency number now"
-    assert (caller.ended, caller.can_type, caller.choices, caller.days) == (True, False, [], [])
+    assert (caller.ended, caller.can_type, list(caller.buttons), caller.days) == (True, False, [GO_BACK], [])
 
 
 # When something goes wrong
@@ -476,6 +478,92 @@ def test_only_the_panel_says_who_the_patient_is(caller):
         caller.do(text)
         assert "1988" not in str(caller.last)
         assert "Fernandes" not in str({**caller.last, "visit": None})
+
+
+# Help at any time (A-5)
+
+PAIN = "Actually, I have chest pain"
+ALERT = f'Possible emergency, told to call the local emergency number: "{PAIN}"'
+
+
+@pytest.mark.parametrize("before", STEPS)
+def test_going_back_from_an_emergency_returns_to_the_same_step(caller, no_model, monkeypatch, before):
+    monkeypatch.setattr(faq, "search_faq", lambda question: f"Answer to: {question}")
+    caller.do(*before)
+    kept = ("step", "line", "days", "choices", "visit", "can_go_back", "can_type", "ended")
+    shown = {key: caller.last[key] for key in kept}
+    caller.type(PAIN)
+    assert caller.can_go_back is False  # only by saying it isn't an emergency
+    caller.do(GO_BACK)
+    assert {key: caller.last[key] for key in kept} == shown
+    assert caller.error is None
+
+
+def test_the_front_desk_keeps_the_alert_after_going_back(caller, engine, no_model):
+    caller.do(*TIMES, PAIN)
+    [alert] = caller.state.alerts
+    assert alert.team == "the front desk" and ALERT in alert.summary and "record 1" in alert.summary
+    caller.do(GO_BACK)
+    caller.back()
+    caller.back()  # to before the emergency
+    caller.do(MAYA, "Primary care", TUESDAY, "Yes, book it")
+    assert caller.state.alerts == [alert]
+    assert visits(engine) == ["2027-01-04T15:00", "2027-01-05T10:00"]
+    caller.send(choice="person")
+    assert f'Earlier in this call: possible emergency: "{PAIN}", the front desk was alerted.' in caller.state.handoff_summary
+
+
+def test_a_second_emergency_stops_the_call_again(caller):
+    caller.do(*CLINIC, PAIN, GO_BACK)
+    assert caller.type("I can't breathe") == "sos"
+    assert [alert.said for alert in caller.state.alerts] == [PAIN, "I can't breathe"]
+
+
+@pytest.mark.parametrize("before", STEPS)
+def test_a_person_can_be_asked_for_at_every_step_and_from_the_red_screen(caller, no_model, monkeypatch, before):
+    monkeypatch.setattr(faq, "search_faq", lambda question: f"Answer to: {question}")
+    caller.do(*before)
+    caller.type(PAIN)
+    assert caller.send(choice="person") == "staff"
+    assert caller.state.handoff_reason == "human_requested"
+    assert len(caller.state.alerts) == 1 and PAIN in caller.state.handoff_summary
+
+
+def test_an_emergency_after_a_handoff_can_go_back_to_it(caller):
+    caller.do("Talk to a person")
+    assert caller.type(PAIN) == "sos"
+    assert caller.do(GO_BACK) == "staff"
+    assert len(caller.state.alerts) == 1
+
+
+def test_only_going_back_or_a_person_leave_the_red_screen(caller):
+    caller.do(*TIMES, PAIN)
+    shown = caller.last
+    for choice in ("later", "yes", "change-who", "book"):
+        caller.send(choice=choice)
+        assert caller.last == shown
+    caller.back()
+    assert caller.last == shown
+
+
+def test_saying_it_is_not_an_emergency_twice_counts_once(caller):
+    caller.do(*TIMES, PAIN)
+    turn = caller.turn
+    caller.do(GO_BACK)
+    again = caller.post(call_id=caller.call_id, turn=turn, choice="not-emergency")
+    assert again == caller.last
+
+
+def test_going_back_from_an_emergency_gives_no_extra_identity_tries(caller):
+    caller.do("Book a visit", "Maya Fernandes, 1 May 1990", PAIN, GO_BACK)
+    assert caller.do("Maya Fernandes, 2 May 1990") == "staff"
+
+
+def test_the_alert_is_never_logged(caller, capsys):
+    caller.do(*TIMES, PAIN, GO_BACK)
+    logged = capsys.readouterr().out
+    assert '"handoff_reason": "emergency"' in logged
+    assert "chest" not in logged and "Fernandes" not in logged
 
 
 # Your visit so far (A-4)

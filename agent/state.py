@@ -50,6 +50,14 @@ class Appointment(BaseModel):
     slot: Slot
 
 
+class Alert(BaseModel):
+    """A possible emergency the front desk has been told about. Quotes the patient, so never logged."""
+
+    team: str
+    summary: str
+    said: str
+
+
 class ToolCall(BaseModel):
     """For the agent log. The result never includes personal details."""
 
@@ -101,6 +109,7 @@ class CallState(BaseModel):
     handoff_reason: HandoffReason | None = None
     handoff_team: str | None = None
     handoff_summary: str | None = None  # for staff; quotes the patient, so never logged
+    alerts: list[Alert] = []  # kept even if the patient says it wasn't an emergency
     asked_anything_else: bool = False  # since the last request was finished
     ended: bool = False
     tool_calls: list[ToolCall] = []  # during the last turn

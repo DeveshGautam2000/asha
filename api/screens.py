@@ -17,6 +17,7 @@ CLINICS = {"primary_care": "primary care", "orthopedics": "orthopedics"}
 
 BOOK = Choice(id="book", label="Book a visit", hint="See open times and choose one")
 PERSON = Choice(id="person", label="Talk to a person")
+NOT_EMERGENCY = Choice(id="not-emergency", label="This isn't an emergency, go back")
 # Every label can also be typed, and is understood without the model.
 CHOICES: dict[str, list[Choice]] = {
     "need": [
@@ -230,6 +231,7 @@ def ending(state: CallState) -> Screen:
         return Screen(
             step="sos", line="Call your local emergency number now",
             help="What you described may be an emergency. I have stopped the booking and told the front desk.",
+            choices=[NOT_EMERGENCY],
         )
     if state.handoff_reason:
         return Screen(

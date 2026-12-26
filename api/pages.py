@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse
 
 PARTS = Path(__file__).resolve().parent.parent / "ui" / "pages"
 PATIENT_LINKS = {
+    "larger": '<button class="link" id="text-size" type="button">Larger text</button>',
     "visits": '<a href="/visits">My visits</a>',
     "talk": '<a href="/talk">Talk to Asha</a>',
     "person": '<button class="btn btn-secondary btn-small" id="person" type="button">Talk to a person</button>',
@@ -72,7 +73,7 @@ def staff_sign_in() -> HTMLResponse:
 
 @router.get("/talk")
 def talk() -> HTMLResponse:
-    return patient_page("Talk to Asha", part("talk"), ["visits", "person"])
+    return patient_page("Talk to Asha", part("talk"), ["larger", "visits", "person"])
 
 
 def add_staff_page(path: str, name: str) -> None:

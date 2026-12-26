@@ -82,3 +82,12 @@ def test_pages_still_to_come_say_so(path, name):
 
 def test_only_the_tokens_define_colours():
     assert re.findall(r"#[0-9a-f]{3,8}\b|rgba?\(", (UI_DIR / "app.css").read_text(encoding="utf-8"), re.I) == []
+
+
+def test_talk_offers_larger_text_before_the_page_is_drawn():
+    page = get("/talk").text
+    assert 'id="text-size" type="button">Larger text</button>' in page
+    assert page.index('id="text-size"') < page.index('src="/text-size.js"') < page.index('class="talk"')
+    script, styles = ((UI_DIR / file).read_text(encoding="utf-8") for file in ("text-size.js", "app.css"))
+    assert "localStorage" in script
+    assert "--zoom: 1.2" in styles  # 20% larger

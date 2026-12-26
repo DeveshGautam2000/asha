@@ -74,6 +74,14 @@ EARLIER_VISITS = [
 ]
 
 
+def birthdate(fake: Faker) -> date:
+    """From 1940 to 2005. Faker's own dates depend on the operating system and the time zone, and these must not."""
+    first, last = datetime(1940, 1, 1), datetime(2005, 12, 31)
+    seconds = fake.random.randint(0, int((last - first).total_seconds()))
+    # The 200 minutes keep the dates that databases already have.
+    return (first + timedelta(seconds=seconds, minutes=-200)).date()
+
+
 def fake_patients() -> list[Patient]:
     fake = Faker("en_US")
     fake.seed_instance(SEED)
@@ -81,12 +89,11 @@ def fake_patients() -> list[Patient]:
     people = [("Maya Fernandes", date(1988, 3, 14))]
     while len(people) < PATIENT_COUNT:
         name = f"{fake.unique.first_name()} {fake.unique.last_name()}"
-        # Fixed limits, so the dates don't depend on when the seed runs.
-        people.append((name, fake.date_between_dates(date(1940, 1, 1), date(2005, 12, 31))))
+        people.append((name, birthdate(fake)))
     # 555-01xx numbers are reserved for fiction.
     return [
-        Patient(name=name, name_key=name_key(name), birthdate=birthdate, phone=f"555-01{number:02d}")
-        for number, (name, birthdate) in enumerate(people)
+        Patient(name=name, name_key=name_key(name), birthdate=born, phone=f"555-01{number:02d}")
+        for number, (name, born) in enumerate(people)
     ]
 
 

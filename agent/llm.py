@@ -46,8 +46,12 @@ def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T
                     "type": "json_schema",
                     "json_schema": {"name": answer.__name__, "strict": True, "schema": answer.model_json_schema()},
                 },
-                # Only use providers that really support response_format.
-                extra_body={"provider": {"require_parameters": True}},
+                extra_body={
+                    # Only use providers that really support response_format.
+                    "provider": {"require_parameters": True},
+                    # Think as little as possible, for speed. Some models reject "none".
+                    "reasoning": {"effort": "low"},
+                },
             )
             # OpenRouter can report a provider's failure as a reply without choices.
             content = response.choices[0].message.content if response.choices else None

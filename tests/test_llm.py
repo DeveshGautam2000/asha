@@ -66,6 +66,7 @@ def test_asks_for_json_in_the_right_shape(openrouter):
     assert schema["additionalProperties"] is False
     assert schema["required"] == ["colour"]
     assert request["provider"] == {"require_parameters": True}
+    assert request["reasoning"] == {"effort": "low"}
 
 
 @pytest.mark.parametrize("failure", [

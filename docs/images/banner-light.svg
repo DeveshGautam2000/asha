@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" role="img" aria-label="Asha, an AI assistant for clinic visits">
+<style>text{font-family:"Segoe UI",-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif}</style>
+<defs><clipPath id="c"><rect width="1200" height="340" rx="20"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="1200" height="340" fill="#fff4d6"/>
+<circle cx="955" cy="262" r="205" fill="#ffbe1a" opacity=".39"/>
+<path d="M795 360V228a160 160 0 0 1 320 0V360" fill="none" stroke="#143f50" stroke-width="50"/>
+<path d="M837 262a118 118 0 0 1 236 0Z" fill="#ffbe1a"/><rect x="795" y="274" width="320" height="28" fill="#143f50"/>
+<text x="60" y="160" font-size="118" font-weight="700" letter-spacing="-4" fill="#12303d">Asha</text>
+<text x="64" y="222" font-size="36" fill="#12303d">An AI assistant for clinic visits</text>
+<text x="64" y="270" font-size="26" fill="#4a636e">Books, moves and cancels in plain words</text></g></svg>

@@ -20,6 +20,9 @@ const STEP_NAMES = {
 };
 const FIRST_HOUR = 8, LAST_HOUR = 17;
 const TIMEOUT_MS = 60000;
+const SLOW_MS = 4000; // then say that Asha is still working
+const PLACEHOLDER = "Or type your reply";
+const phone = matchMedia("(max-width: 900px)"); // the same width as in style.css
 
 let callId;
 let request = null; // the one in progress, if any
@@ -46,15 +49,36 @@ function keepTogether(text) {
     .replace(/ (?=[AP]M\b)/g, "\u00a0");
 }
 
+// Scroll to the end, but never past the start of Asha's latest line.
+function showLatest() {
+  scroll.scrollTop = scroll.scrollHeight;
+  const line = log.querySelector(".now");
+  const hiddenAbove = line ? scroll.getBoundingClientRect().top - line.getBoundingClientRect().top : 0;
+  if (hiddenAbove > 0) scroll.scrollTop -= hiddenAbove;
+}
+
 // Lines stay in the page and only change style, so screen readers announce each one once.
-function addLine(name, text, note) {
+function addLine(name, text, note, visit) {
   log.querySelector(".now")?.classList.remove("now");
   const line = make("div", name === "You" ? "line you" : "line now");
   line.append(make("span", "name", name), make("span", "text", keepTogether(text)));
   if (note) line.append(make("p", "note", note));
+  if (visit) line.append(drawVisit(visit));
   log.append(line);
-  scroll.scrollTop = scroll.scrollHeight;
+  showLatest();
   return line;
+}
+
+function drawVisit(visit) {
+  const start = parse(visit.start), hour = start.getUTCHours();
+  const box = make("div", "visit");
+  box.append(
+    make("span", "", LABELS.mine),
+    make("strong", "", format(start, { weekday: "long", day: "numeric", month: "long" }).replace(",", "")),
+    make("strong", "", `${clock(hour, start.getUTCMinutes())}\u00a0${hour < 12 ? "AM" : "PM"}`),
+    make("span", "", `${visit.clinician}, ${SPECIALTIES[visit.specialty]}`),
+  );
+  return box;
 }
 
 function showChoices(items) {
@@ -64,6 +88,7 @@ function showChoices(items) {
     button.addEventListener("click", onClick);
     return button;
   }));
+  showLatest(); // more buttons leave less room above them
 }
 
 // Buttons disappear once used. Don't leave keyboard users at the top of the page.
@@ -76,14 +101,19 @@ function keepFocus() {
 function showReply(reply) {
   ended = reply.state.ended;
   talk.classList.toggle("emergency", reply.state.emergency);
-  addLine("Asha", reply.message.text, reply.message.note);
-  showChoices(reply.quick_replies.map((choice) => ({
+  log.querySelector(".visit")?.remove(); // only ever show the latest details
+  addLine("Asha", reply.message.text, reply.message.note, reply.visit);
+  const replies = reply.quick_replies.map((choice) => ({
     label: choice.label,
     onClick: () => say(choice.label, choice.slot_id),
-  })));
+  }));
+  // Not in an emergency, where the only call to make is to the emergency number.
+  const again = ended && !reply.state.emergency ? [{ label: "Start a new call", onClick: startOver }] : [];
+  showChoices([...replies, ...again]);
   if (ended && form.contains(document.activeElement)) scroll.focus({ preventScroll: true });
   input.disabled = send.disabled = ended;
-  input.placeholder = ended ? "This call has ended" : "Or type your reply";
+  const hint = reply.state.step === "identity" ? "Full name, 14 March 1988" : PLACEHOLDER;
+  input.placeholder = ended ? "This call has ended" : hint;
   diary = reply.diary;
   canPick = reply.state.step === "choose_time" && !ended;
   progress = reply.state;
@@ -100,6 +130,10 @@ async function ask(url, body) {
   showChoices([]);
   drawDiary();
   const waiting = addLine("Asha", "One moment.");
+  const slow = setTimeout(() => {
+    waiting.querySelector(".text").textContent = "Still checking, thanks for waiting.";
+    showLatest();
+  }, SLOW_MS);
   keepFocus();
 
   let reply = null;
@@ -115,6 +149,7 @@ async function ask(url, body) {
     // No connection, or no answer in time. Handled below, like any other failure.
   }
   clearTimeout(timer);
+  clearTimeout(slow);
   if (request !== mine) return; // "Start over" was pressed meanwhile
   request = null;
   waiting.remove();
@@ -157,7 +192,7 @@ function startOver() {
   drawSteps();
   input.value = "";
   input.disabled = send.disabled = false;
-  input.placeholder = "Or type your reply";
+  input.placeholder = PLACEHOLDER;
   ask("/chat/reset", {});
 }
 
@@ -167,6 +202,8 @@ function startOver() {
 const parse = (text) => new Date(`${text.length > 10 ? text : `${text}T00:00`}Z`);
 const format = (date, options) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(date);
 const clock = (hour, minute) => `${((hour + 11) % 12) + 1}:${String(minute).padStart(2, "0")}`;
+
+const shortDay = (date) => `${format(date, { weekday: "short" })} ${format(date, { day: "numeric", month: "short" })}`;
 
 function weekTitle(monday, friday) {
   const sameYear = monday.getUTCFullYear() === friday.getUTCFullYear();
@@ -182,14 +219,13 @@ function weekTitle(monday, friday) {
 function drawBlock(block) {
   const start = parse(block.start);
   const hour = start.getUTCHours(), minute = start.getUTCMinutes();
-  const time = clock(hour, minute);
-  const day = format(start, { weekday: "short" });
+  const time = clock(hour, minute), half = hour < 12 ? "AM" : "PM";
   const element = make(block.status === "open" ? "button" : "div", `block ${block.status}`);
   const row = (hour - FIRST_HOUR) * 2 + minute / 30 + 2;
   element.style.gridArea = `${row} / ${start.getUTCDay() + 1} / span ${block.minutes / 30}`;
   if (block.status === "taken") return element;
 
-  const fullTime = `${format(start, { weekday: "long", day: "numeric", month: "long" })}, ${time} ${hour < 12 ? "AM" : "PM"}`;
+  const fullTime = `${format(start, { weekday: "long", day: "numeric", month: "long" })}, ${time} ${half}`;
   element.append(make("span", "hidden", `${fullTime}, `));
   const shown = make("strong", "", time);
   shown.setAttribute("aria-hidden", "true");
@@ -197,7 +233,7 @@ function drawBlock(block) {
   if (block.status === "open") {
     element.type = "button";
     element.disabled = !canPick || request !== null;
-    element.addEventListener("click", () => say(`${day} ${time}`, block.slot_id));
+    element.addEventListener("click", () => say(`${shortDay(start)}, ${time} ${half}`, block.slot_id));
   }
   return element;
 }
@@ -246,8 +282,7 @@ function heldTime() {
   const held = diary?.blocks.find((block) => block.status === "held");
   if (!held) return "None";
   const start = parse(held.start), hour = start.getUTCHours();
-  const day = `${format(start, { weekday: "short" })} ${format(start, { day: "numeric", month: "short" })}`;
-  return `${day} at ${clock(hour, start.getUTCMinutes())} ${hour < 12 ? "AM" : "PM"}`;
+  return `${shortDay(start)} at ${clock(hour, start.getUTCMinutes())} ${hour < 12 ? "AM" : "PM"}`;
 }
 
 function drawLog() {
@@ -270,12 +305,20 @@ function drawSteps() {
   // Moving a visit picks and confirms a time inside "Change".
   const name = path === "change_cancel" && ["choose_time", "confirm"].includes(step) ? "Change" : STEP_NAMES[step];
   const current = step === "ended" ? steps.length : steps.indexOf(name);
+  // Phones have no room for every name, so style.css shows this instead.
+  $("steps").dataset.now = current < steps.length ? `Step ${current + 1} of ${steps.length}: ${steps[current]}` : "Finished";
   $("steps").replaceChildren(...steps.map((label, index) => {
     const item = make("li", index < current ? "done" : index === current ? "current" : "", label);
     if (index === current) item.setAttribute("aria-current", "step");
     if (index < current) item.append(make("span", "hidden", ", done"));
     return item;
   }));
+}
+
+// On phones the diary is below the conversation, so the progress line moves up to where it can be seen.
+function placeSteps() {
+  if (phone.matches) talk.querySelector("header").after($("steps"));
+  else document.querySelector(".book").append($("steps"));
 }
 
 // ---------- Start ----------
@@ -287,7 +330,17 @@ form.addEventListener("submit", (event) => {
   input.value = "";
   say(text);
 });
-$("restart").addEventListener("click", startOver);
+$("restart").addEventListener("click", () => {
+  if (ended || !log.querySelector(".you")) startOver();
+  else $("leave").showModal();
+});
+$("stay").addEventListener("click", () => $("leave").close());
+$("leave-yes").addEventListener("click", () => {
+  $("leave").close();
+  startOver();
+});
+phone.addEventListener("change", placeSteps);
+placeSteps();
 $("toggle").addEventListener("click", () => {
   showLog = !showLog;
   drawHeading();

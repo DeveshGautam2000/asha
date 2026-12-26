@@ -29,11 +29,15 @@ def start(call_id: str) -> CallState:
     return call.state
 
 
+def current(call_id: str) -> CallState:
+    return calls[call_id].state
+
+
 def reply(call_id: str, text: str, slot_id: int | None) -> CallState:
     if call_id not in calls:
         start(call_id)
     call = calls[call_id]
     with call.lock:
-        # If this fails, the call stays as it was, so "Try again" can safely repeat the message.
+        # If this fails, the call stays as it was, so the patient can safely try again.
         call.state = take_turn(call.state, text, slot_id=slot_id)
         return call.state

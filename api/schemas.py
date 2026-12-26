@@ -39,6 +39,13 @@ class Diary(BaseModel):
     blocks: list[DiaryBlock]
 
 
+class Visit(BaseModel):
+    start: str
+    minutes: int
+    clinician: str
+    specialty: str
+
+
 class CallProgress(BaseModel):
     path: str = "none"
     step: str = "need"
@@ -57,5 +64,6 @@ class ChatResponse(BaseModel):
     message: Message
     quick_replies: list[QuickReply] = []
     diary: Diary | None = None
+    visit: Visit | None = None
     state: CallProgress = CallProgress()
     tool_calls: list[ToolCall] = []

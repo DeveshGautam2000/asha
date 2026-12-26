@@ -1,11 +1,12 @@
 """Turns a call into what the chat page shows. The shape is defined in SPEC.md section 9."""
 
-from agent.prompts import ANYTHING_ELSE
+from agent.prompts import ANYTHING_ELSE, CANT_READ, CANT_READ_NOTE
 from agent.state import CallState
-from agent.times import dated, short
+from agent.times import dated
 from agent.tools import EHRError, clinician_week, list_appointments
-from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply, ToolCall
+from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply, ToolCall, Visit
 
+PERSON = "Talk to a person"
 CHOICES = {
     "need": ["Book a visit", "Change or cancel", "Where do I park?", "Talk to a person"],
     "identity": ["Maya Fernandes, 14 March 1988", "Talk to a person"],
@@ -45,7 +46,7 @@ def question(state: CallState) -> str:
 
 def quick_replies(state: CallState) -> list[QuickReply]:
     if state.awaiting == "time":
-        times = [QuickReply(label=short(slot.start), slot_id=str(slot.id)) for slot in state.candidate_slots]
+        times = [QuickReply(label=dated(slot.start), slot_id=str(slot.id)) for slot in state.candidate_slots]
         return [*times, QuickReply(label="None of these")]
     if state.awaiting == "which_visit":
         return [QuickReply(label=dated(visit.slot.start), slot_id=str(visit.slot.id)) for visit in state.upcoming]
@@ -101,11 +102,33 @@ def diary(state: CallState) -> Diary | None:
     )
 
 
+def booked_visit(state: CallState) -> Visit | None:
+    """The visit just booked or moved, shown whenever Asha isn't in the middle of something."""
+    if state.booked_visit is None or question(state) not in ("anything_else", "ended"):
+        return None
+    slot = state.booked_visit.slot
+    return Visit(
+        start=slot.start.isoformat(timespec="minutes"), minutes=slot.minutes, clinician=slot.clinician,
+        specialty=slot.specialty,
+    )
+
+
+def show_unread(state: CallState, latency_ms: int) -> ChatResponse:
+    """No model could read the message. The call is as it was before it, and every button still works."""
+    response = show(state)
+    response.message = Message(text=CANT_READ, note=CANT_READ_NOTE)
+    if PERSON not in [reply.label for reply in response.quick_replies]:
+        response.quick_replies.append(QuickReply(label=PERSON))
+    response.tool_calls = [ToolCall(name="model", result="No answer", latency_ms=latency_ms)]
+    return response
+
+
 def show(state: CallState) -> ChatResponse:
     return ChatResponse(
         message=message(state),
         quick_replies=quick_replies(state),
         diary=diary(state),
+        visit=booked_visit(state),
         state=progress(state),
         tool_calls=[ToolCall(**call.model_dump()) for call in state.tool_calls],
     )

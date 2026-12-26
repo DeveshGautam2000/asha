@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from agent.times import named_times, short, spoken
+from agent.times import dated, named_times, spoken
 
 TIMES = [datetime(2027, 1, 5, 10), datetime(2027, 1, 5, 14, 30), datetime(2027, 1, 7, 9)]
 
@@ -10,8 +10,12 @@ TIMES = [datetime(2027, 1, 5, 10), datetime(2027, 1, 5, 14, 30), datetime(2027, 
 def test_times_read_like_the_design():
     assert spoken(TIMES[0]) == "Tue 5 Jan at 10:00 AM"
     assert spoken(TIMES[1]) == "Tue 5 Jan at 2:30 PM"
-    assert short(TIMES[1]) == "Tue 2:30"
+    assert dated(TIMES[1]) == "Tue 5 Jan, 2:30 PM"
     assert spoken(datetime(2027, 1, 5, 12)) == "Tue 5 Jan at 12:00 PM"
+
+
+def test_the_words_on_a_button_mean_that_time():
+    assert [named_times(dated(when), TIMES) for when in TIMES] == [[0], [1], [2]]
 
 
 @pytest.mark.parametrize("text, position", [

@@ -310,7 +310,7 @@ The idea: a clinic front desk. You talk on one side, and the appointment diary f
 | Icon | Black "A" on a marigold square, already supplied in `ui/icons/`. Do not redraw it. |
 | Shape | Square corners. No bubbles, cards, shadows, gradients, icons or pills. |
 
-`POST /chat` request: `{ "call_id": "abc", "text": "Tue 10:00", "slot_id": "s1" }` (`slot_id` is null unless a time was selected)
+`POST /chat` request: `{ "call_id": "abc", "text": "Tue 5 Jan, 10:00 AM", "slot_id": "s1" }` (`slot_id` is null unless a time was selected)
 
 `POST /chat/reset` request: `{ "call_id": "abc" }`. It clears that call and returns the greeting in the same shape as
 the `POST /chat` response. The page calls it on load and on "Start over".
@@ -321,7 +321,7 @@ the `POST /chat` response. The page calls it on load and on "Start over".
 {
   "message": { "text": "Dr. Ortiz has three times open. Which suits you?", "note": null },
   "quick_replies": [
-    { "label": "Tue 10:00", "slot_id": "s1" },
+    { "label": "Tue 5 Jan, 10:00 AM", "slot_id": "s1" },
     { "label": "None of these", "slot_id": null }
   ],
   "diary": {
@@ -331,6 +331,7 @@ the `POST /chat` response. The page calls it on load and on "Start over".
       { "start": "2027-01-05T11:00", "minutes": 60, "status": "taken", "slot_id": null }
     ]
   },
+  "visit": null,
   "state": { "path": "new_appointment", "step": "choose_time", "identity": "verified",
              "emergency": false, "ended": false },
   "tool_calls": [{ "name": "search_slots", "result": "3 open times", "latency_ms": 208 }]
@@ -340,6 +341,10 @@ the `POST /chat` response. The page calls it on load and on "Start over".
 - `status` is one of `open`, `taken`, `held`, `mine`.
 - Where the design demo and the stories differ, the stories win. For example, "None of these" follows US-3.1 AC5.
 - `diary` is null until Asha knows the specialty.
+- `visit` is the visit last booked or moved in this call (`start`, `minutes`, `clinician`, `specialty`), sent with
+  "Anything else?" and the goodbye. The page shows it as a flat black block, like "Your visit" in the diary.
+- If no model can read a typed message, the reply says so and offers the same buttons, plus "Talk to a person".
+- On phones the progress line is at the top of the conversation. "Start over" asks first once a call is under way.
 - `note` is an optional smaller second line, such as "You're booked. Anything else I can help with?"
 
 ## 10. Sample conversations

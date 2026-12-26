@@ -313,7 +313,7 @@ def book(state: CallState) -> dict:
     visit = saved_visit(state, appointment_id)
     return {
         "awaiting": None, "candidate_slots": [], "chosen_slot": None, "booking_key": None, "unclear_count": 0,
-        "target_appointment": None,
+        "target_appointment": None, "booked_visit": visit,
         "done": [*state.done, f"{'moved a visit to' if moving else 'booked'} {spoken(visit.slot.start)} with {visit.slot.clinician}"],
         **say(prompts.see_you(spoken(visit.slot.start)), prompts.MOVED if moving else prompts.BOOKED),
     }

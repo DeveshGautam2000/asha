@@ -3,7 +3,7 @@
 import time
 from functools import lru_cache
 
-from openai import OpenAI, OpenAIError
+from openai import OpenAI, OpenAIError, RateLimitError
 from pydantic import BaseModel, ValidationError
 
 from agent.config import get_settings
@@ -31,6 +31,10 @@ def get_client() -> OpenAI:
     )
 
 
+def is_free(model: str) -> bool:
+    return model.endswith((":free", "/free"))
+
+
 def about_last_message(state: CallState, instructions: str) -> list[dict[str, str]]:
     """What to send the model: only the patient's last message, and Asha's line before it for context."""
     messages = [{"role": "system", "content": instructions}]
@@ -53,8 +57,11 @@ def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T
     backups = [(name.strip(), "low") for name in settings.llm_backup_models.split(",") if name.strip()]
     client = get_client()
     problems = []
+    free_limit_reached = False
     deadline = time.monotonic() + TOTAL_SECONDS
     for model, effort in [main, *backups, main]:
+        if free_limit_reached and is_free(model):
+            continue
         time_left = deadline - time.monotonic()
         if time_left < 1:
             problems.append("out of time")
@@ -82,5 +89,8 @@ def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T
                 return answer.model_validate_json(content or "")
         except (OpenAIError, ValidationError) as error:
             problems.append(f"{model}: {type(error).__name__}")
+            # All of OpenRouter's free models share one daily limit, so don't try the others.
+            if isinstance(error, RateLimitError) and "free-models-per-day" in str(error):
+                free_limit_reached = True
     # "from None" because the original error can quote the conversation.
     raise LLMError("; ".join(problems)) from None

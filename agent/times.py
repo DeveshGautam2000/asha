@@ -23,13 +23,9 @@ def clock(when: datetime) -> str:
     return f"{when.hour % 12 or 12}:{when:%M}"
 
 
-def short(when: datetime) -> str:
-    return f"{when:%a} {clock(when)}"
-
-
 def dated(when: datetime) -> str:
-    """For visits, which can be weeks apart."""
-    return f"{when:%a} {when.day} {when:%b}, {clock(when)}"
+    """For the reply buttons."""
+    return f"{when:%a} {when.day} {when:%b}, {clock(when)} {when:%p}"
 
 
 def spoken(when: datetime) -> str:

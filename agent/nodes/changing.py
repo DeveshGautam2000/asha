@@ -182,7 +182,9 @@ def hear_cancel_confirmation(state: CallState) -> dict:
             cancel_appointment(visit.id)
         except EHRError as error:
             return system_failed(error, f"cancelling the visit on {spoken(visit.slot.start)}")
+        shown = state.booked_visit
         return {
+            "booked_visit": None if shown and shown.id == visit.id else shown,
             "done": [*state.done, f"cancelled the visit on {spoken(visit.slot.start)}"],
             "awaiting": None, "target_appointment": None, "upcoming": [], "unclear_count": 0,
             **say(prompts.CANCELLED),

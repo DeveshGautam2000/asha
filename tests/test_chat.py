@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 
 from agent import tools
 from agent.llm import LLMError
-from agent.nodes import intent
+from agent.nodes import booking, changing, intent
+from agent.prompts import CANT_READ, CANT_READ_NOTE
+from api import calls
 from api.main import UI_DIR, app
 
 client = TestClient(app)
@@ -60,7 +62,7 @@ def test_the_page_follows_a_real_booking(caller):
     assert (caller.state["step"], caller.state["identity"], caller.last["diary"]) == ("specialty", "verified", None)
     caller.say("Primary care")
     assert caller.state["step"] == "choose_time"
-    assert caller.replies == ["Tue 10:00", "Tue 2:30", "Thu 9:00", "None of these"]
+    assert caller.replies == ["Tue 5 Jan, 10:00 AM", "Tue 5 Jan, 2:30 PM", "Thu 7 Jan, 9:00 AM", "None of these"]
     assert caller.last["diary"]["clinician"] == "Dr. Lena Ortiz"
     assert caller.last["diary"]["week_start"] == "2027-01-04"
     assert caller.times("open") == ["2027-01-05T10:00", "2027-01-05T14:30", "2027-01-07T09:00"]
@@ -168,12 +170,71 @@ def test_a_diary_problem_does_not_lose_the_booking(caller, monkeypatch):
     assert caller.last["diary"] is None
 
 
-def test_a_busy_model_is_an_error_the_page_can_show(caller, monkeypatch):
+# When no model answers
+
+@pytest.fixture
+def no_model(monkeypatch):
     def busy(*args):
         raise LLMError("busy")
 
-    monkeypatch.setattr(intent, "ask_json", busy)
-    assert caller.post("I need a check-up").status_code == 503
+    for module in (intent, booking, changing):
+        monkeypatch.setattr(module, "ask_json", busy)
+
+
+def test_a_message_no_model_can_read_leaves_the_call_as_it_was(caller, no_model):
+    before = caller.replies
+    assert caller.say("I need a check-up") == CANT_READ
+    assert caller.note == CANT_READ_NOTE
+    assert (caller.replies, caller.state["step"], caller.state["ended"]) == (before, "need", False)
+    assert [(call["name"], call["result"]) for call in caller.last["tool_calls"]] == [("model", "No answer")]
+    assert caller.say("Book a visit") == "What is your full name and date of birth?"
+
+
+def test_a_person_is_always_offered_and_the_diary_stays(caller, no_model):
+    caller.say(*BOOKING)
+    times, open_times = caller.replies, caller.times("open")
+    assert caller.say("whichever has less traffic") == CANT_READ
+    assert caller.replies == [*times, "Talk to a person"]
+    assert (caller.state["step"], caller.times("open")) == ("choose_time", open_times)
+    assert caller.say("Talk to a person") == "Connecting you to the front desk."
+
+
+@pytest.mark.parametrize("before", [
+    [], ["Book a visit"], ["Book a visit", MAYA], ["Book a visit", MAYA, "Orthopedics"], BOOKING,
+    [*BOOKING, "Tue 10:00"], [*BOOKING, "Tue 10:00", "Yes"], [*BOOKING, "Tue 10:00", "Yes", "Change or cancel"],
+    ["Change or cancel", MAYA], ["Change or cancel", MAYA, "Move it"], ["Change or cancel", MAYA, "Cancel it"],
+    ["Change or cancel", "Lisa Martinez, 28 January 1982"],
+])
+def test_every_button_works_without_a_model(caller, no_model, before):
+    caller.say(*before)
+    state = calls.current(caller.id)
+    buttons = [*caller.last["quick_replies"], {"label": "Talk to a person", "slot_id": None}]
+    for button in buttons:
+        calls.calls[caller.id].state = state  # back to this step
+        assert caller.say(button["label"], slot_id=button["slot_id"]) != CANT_READ, button["label"]
+
+
+# The visit just booked
+
+def test_the_visit_is_shown_once_booked_and_at_the_goodbye(caller):
+    caller.say(*BOOKING, "Tue 10:00")
+    assert caller.last["visit"] is None
+    visit = {"start": "2027-01-05T10:00", "minutes": 60, "clinician": "Dr. Lena Ortiz", "specialty": "primary_care"}
+    for text, shown in (("Yes", visit), ("Where do I park?", visit), ("Change or cancel", None), ("never mind", visit), ("No, that's all", visit)):
+        caller.say(text)
+        assert caller.last["visit"] == shown, text
+
+
+def test_a_moved_visit_shows_its_new_time_and_a_cancelled_one_disappears(caller):
+    caller.say("Change or cancel", MAYA, "Move it", "Tue 10:00", "Yes")
+    assert caller.last["visit"]["start"] == "2027-01-05T10:00"
+    caller.say("Change or cancel", "Cancel it", "Yes")
+    assert (caller.state["step"], caller.last["visit"]) == ("anything_else", None)
+
+
+def test_cancelling_another_visit_keeps_the_new_one_on_show(caller):
+    caller.say(*BOOKING, "Tue 10:00", "Yes", "Change or cancel", "Mon 4 Jan, 3:00 PM", "Cancel it", "Yes")
+    assert caller.last["visit"]["start"] == "2027-01-05T10:00"
 
 
 @pytest.mark.parametrize("slot_id", ["abc", "-1", "9" * 30])
@@ -226,6 +287,6 @@ def test_the_page_follows_a_moved_visit(caller):
 def test_the_page_offers_each_visit_as_a_button(caller):
     caller.say(*BOOKING, "Tue 10:00", "Yes", "Change or cancel")
     assert caller.state["step"] == "find_visit"
-    assert caller.replies == ["Mon 4 Jan, 3:00", "Tue 5 Jan, 10:00"]
+    assert caller.replies == ["Mon 4 Jan, 3:00 PM", "Tue 5 Jan, 10:00 AM"]
     second = caller.last["quick_replies"][1]
     assert caller.say(second["label"], slot_id=second["slot_id"]) == "You have Tue 5 Jan at 10:00 AM. Move it or cancel it?"

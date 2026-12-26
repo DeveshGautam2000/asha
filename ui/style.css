@@ -80,6 +80,10 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 }
 .line.now .note { display: block; max-width: 420px; margin-top: 12px; }
 
+/* The visit just booked, drawn like "Your visit" in the diary */
+.visit { display: flex; flex-direction: column; grid-column: 2; max-width: 420px; margin-top: 18px; padding: 12px 14px 10px; background: var(--black); color: #fff; }
+.visit strong { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+
 .reply { padding: 0 32px 22px; }
 .reply p { margin-top: 14px; font-size: 15px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; min-height: 46px; }
@@ -103,6 +107,11 @@ input {
 }
 input::placeholder { color: inherit; opacity: 0.72; }
 #send { flex: none; min-width: 64px; border: 0; background: none; font-size: 21px; font-weight: 700; }
+
+/* "Start over?" */
+dialog { --ink: var(--black); width: min(420px, calc(100vw - 32px)); padding: 24px; border: 3px solid var(--black); background: #fff; color: var(--black); }
+dialog::backdrop { background: rgb(22 22 22 / 60%); }
+dialog p { margin: 12px 0 18px; }
 
 /* Diary */
 .book { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; padding: 22px 32px; }
@@ -173,7 +182,17 @@ input::placeholder { color: inherit; opacity: 0.72; }
   .scroll { padding: 0 16px; }
   .reply { padding: 0 16px 22px; }
   .book { flex: none; padding: 24px 16px; }
+  .choices { gap: 6px; }
+  .choices button { padding-inline: 8px; } /* so two times fit side by side */
   .week-scroll, .agent-log { flex: none; }
   .week { min-width: 620px; height: 680px; }
   .line.now .text { font-size: 28px; }
+  /* Bars only, with the current step named underneath */
+  .steps { gap: 6px; margin: 0; padding: 0 16px 12px; }
+  .steps li { flex: 1 1 0; height: 5px; padding: 0; overflow: hidden; border-color: rgb(22 22 22 / 22%); }
+  .steps .done { border-color: var(--ink); }
+  .steps .current { border-color: #fff; }
+  .steps::after { flex: 1 0 100%; content: attr(data-now); font-size: 15px; font-weight: 600; }
+  .emergency .steps li { border-color: rgb(255 255 255 / 40%); }
+  .emergency .steps .current { border-color: #fff; }
 }

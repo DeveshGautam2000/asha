@@ -100,6 +100,7 @@ class CallState(BaseModel):
     diary: DiaryPage | None = None
     upcoming: list[Appointment] = []  # the visits the patient can change
     target_appointment: Appointment | None = None  # the one being changed
+    booked_visit: Appointment | None = None  # the last one booked or moved in this call, to show on the page
     done: list[str] = []  # what Asha has finished in this call, for the handoff summary
     unconfirmed: str | None = None  # a change that may or may not have been made, for staff to check
     handoff_reason: HandoffReason | None = None

@@ -91,6 +91,21 @@ def test_every_backup_is_tried_in_order_then_the_main_model_again(openrouter):
     assert [request["model"] for request in openrouter.requests] == ["main", "backup", "second", "main"]
 
 
+def test_the_daily_free_limit_skips_the_other_free_models(openrouter, monkeypatch):
+    use_settings(monkeypatch, llm_model="main:free", llm_backup_models="backup:free, openrouter/free, paid")
+    limit = httpx.Response(429, json={"error": {"message": "Rate limit exceeded: free-models-per-day. Add credits"}})
+    openrouter.replies = [limit, completion(GOOD)]
+    assert llm.ask_json(MESSAGES, Answer) == Answer(colour="blue")
+    assert [request["model"] for request in openrouter.requests] == ["main:free", "paid"]
+
+
+def test_other_limits_still_try_every_model(openrouter, monkeypatch):
+    use_settings(monkeypatch, llm_model="main:free", llm_backup_models="backup:free")
+    limit = httpx.Response(429, json={"error": {"message": "Rate limit exceeded: free-models-per-min."}})
+    openrouter.replies = [limit, completion(GOOD)]
+    assert llm.ask_json(MESSAGES, Answer) == Answer(colour="blue")
+
+
 def test_stops_in_time_for_the_chat_page(openrouter, monkeypatch):
     clock = iter([0, 0, 20, 40, 49.5])  # start, then before each try
     monkeypatch.setattr(llm.time, "monotonic", lambda: next(clock))

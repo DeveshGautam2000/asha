@@ -4,15 +4,16 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Thread
+from time import perf_counter
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from agent.faq_rag import warm_up
 from agent.llm import LLMError
 from api import calls
 from api.schemas import ChatRequest, ChatResponse, ResetRequest
-from api.view import show
+from api.view import show, show_unread
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
@@ -40,11 +41,11 @@ def reset(request: ResetRequest) -> ChatResponse:
 @app.post("/chat")
 def chat(request: ChatRequest) -> ChatResponse:
     slot_id = int(request.slot_id) if request.slot_id else None
+    started = perf_counter()
     try:
-        state = calls.reply(request.call_id, request.text, slot_id)
-    except LLMError:
-        raise HTTPException(503, "Asha can't answer right now") from None  # already logged
-    return show(state)
+        return show(calls.reply(request.call_id, request.text, slot_id))
+    except LLMError:  # already logged
+        return show_unread(calls.current(request.call_id), round((perf_counter() - started) * 1000))
 
 
 # Last, so it doesn't hide the routes above.

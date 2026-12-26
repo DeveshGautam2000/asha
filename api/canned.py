@@ -9,14 +9,23 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from agent.graph import start_call
-from agent.prompts import ANYTHING_ELSE, ASK_IDENTITY, CLARIFY_NEED, GOODBYE, IDENTITY_INCOMPLETE, WHAT_ELSE
+from agent.prompts import (
+    ANYTHING_ELSE,
+    ASK_IDENTITY,
+    CLARIFY_NEED,
+    EMERGENCY,
+    EMERGENCY_NOTE,
+    GOODBYE,
+    IDENTITY_INCOMPLETE,
+    WHAT_ELSE,
+)
+from agent.safety import is_emergency
 from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply
 from mock_epic.seed import BUSY, CLINICIANS, FREE
 
 SAMPLE_MONDAY = date(2027, 1, 4)
 MAX_CALLS = 500
 
-EMERGENCY = re.compile(r"chest pain|can.?t breathe|cannot breathe|stroke|suicid|overdose|bleeding heavily")
 PERSON = re.compile(r"\b(person|human|staff|someone|representative)\b")
 CHANGE = re.compile(r"cancel|change|move|reschedul")
 BOOK = re.compile(r"book|appointment|check|visit|see a doctor")
@@ -168,14 +177,11 @@ class Call:
 
     def answer(self, raw: str, slot_id: str | None) -> ChatResponse:
         text = " ".join(raw.lower().split())
+        if is_emergency(raw):
+            self.step, self.path, self.chosen, self.emergency = "staff", "human", None, True
+            return self.say(EMERGENCY, EMERGENCY_NOTE)
         if self.step in ("staff", "ended"):
             return self.say("This call has ended.")
-        if EMERGENCY.search(text):
-            self.step, self.path, self.chosen, self.emergency = "staff", "human", None, True
-            return self.say(
-                "Call your local emergency number now.",
-                "This may be an emergency. I have stopped the booking and sent this to staff.",
-            )
         if PERSON.search(text):
             return self.hand_off("They will see what you've told me, so you won't need to repeat it.")
         return getattr(self, f"at_{self.step}")(text, slot_id)

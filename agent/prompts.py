@@ -14,6 +14,9 @@ GOODBYE = "Thanks for calling. Take care."
 NOT_BUILT_YET = "Sorry, I can't do that yet."
 HANDOFF = "Connecting you to staff."
 
+EMERGENCY = "Call your local emergency number now."
+EMERGENCY_NOTE = "This may be an emergency. I have stopped the booking and sent this to staff."
+
 # Instructions for the model, never shown to the patient.
 FIND_REQUESTS = """\
 You sort messages sent to a clinic's scheduling assistant. List every request in the patient's latest message, \

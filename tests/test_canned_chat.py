@@ -149,3 +149,15 @@ def test_nothing_happens_after_the_call_ends(caller):
     caller.say("Talk to a person")
     assert caller.say("Book a visit") == "This call has ended."
     assert caller.state["ended"] is True
+
+
+@pytest.mark.parametrize("text", ["i cant breath", "his face is drooping", "I took too many pills"])
+def test_the_page_uses_the_same_emergency_check(caller, text):
+    caller.say(text)
+    assert caller.state["emergency"] and caller.state["ended"]
+
+
+def test_an_emergency_is_caught_even_after_the_call_ends(caller):
+    caller.say("Talk to a person")
+    assert caller.say("I have chest pain") == "Call your local emergency number now."
+    assert caller.state["emergency"]

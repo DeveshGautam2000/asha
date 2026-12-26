@@ -5,8 +5,10 @@ from agent import tools
 from agent.graph import build_graph, start_call, take_turn
 from agent.nodes import intent
 from agent.nodes.wrap_up import say_goodbye
-from agent.prompts import ANYTHING_ELSE, CLARIFY_NEED, GOODBYE, HANDOFF, WHAT_ELSE
+from agent.prompts import ANYTHING_ELSE, CLARIFY_NEED, GOODBYE, WHAT_ELSE
 from agent.state import CallState, Message
+
+HANDOFF = "Connecting you to the front desk."
 
 MAYA = "Maya Fernandes, 14 March 1988"
 

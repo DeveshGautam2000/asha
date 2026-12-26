@@ -61,15 +61,17 @@ def see_you(time: str) -> str:
     return f"See you {time}."
 
 
-HANDOFF = "Connecting you to the front desk."
-HANDOFF_RIGHT_TEAM = "Connecting you to the right team."
+def connecting_to(team: str) -> str:
+    return f"Connecting you to {team}."
+
+
 HANDOFF_NOTES = {
     "human_requested": "They will see what you've told me, so you won't need to repeat it.",
     "other_specialty": "I can't book that specialty myself.",
     "verification_failed": "I couldn't confirm who you are, so a person will help.",
     "repeated_unknown": "I'm not sure I can help with that, but they can.",
     "low_faq_confidence": "I'm not sure about that one, so a person will help.",
-    "medical_question": "I can't give medical advice, but they can put you in touch with someone who can.",
+    "medical_question": "I can't give medical advice, but they can help.",
     "no_suitable_time": "They can look further ahead in the diary.",
 }
 NOT_VERIFIED_NOTE = "They will see what you've told me and check who you are."

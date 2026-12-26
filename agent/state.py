@@ -100,7 +100,10 @@ class CallState(BaseModel):
     diary: DiaryPage | None = None
     upcoming: list[Appointment] = []  # the visits the patient can change
     target_appointment: Appointment | None = None  # the one being changed
+    done: list[str] = []  # what Asha has finished in this call, for the handoff summary
     handoff_reason: HandoffReason | None = None
+    handoff_team: str | None = None
+    handoff_summary: str | None = None  # for staff; quotes the patient, so never logged
     asked_anything_else: bool = False  # since the last request was finished
     ended: bool = False
     tool_calls: list[ToolCall] = []  # during the last turn

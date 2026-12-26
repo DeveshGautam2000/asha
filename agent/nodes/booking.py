@@ -16,6 +16,7 @@ from agent.llm import LLMError, about_last_message, ask_json
 from agent.nodes.identity import WANTS_A_PERSON
 from agent.nodes.wrap_up import is_only_yes, plain
 from agent.state import Appointment, CallState, DiaryPage, Message, Slot, Specialty
+from agent.teams import OTHER_SPECIALTY
 from agent.times import named_times, spoken
 from agent.tools import (
     BookingQuery,
@@ -36,11 +37,6 @@ NAMED = {
     "primary_care": re.compile(r"\b(?:primary care|family doctor|family medicine|gp|general practi\w+)\b"),
     "orthopedics": re.compile(r"\b(?:orth?op\w+|ortho)\b"),
 }
-OTHER_NAMED = re.compile(
-    r"\b(?:dermatolog\w+|cardiolog\w+|dentists?|dental|optician|ophthalmolog\w+|optometr\w+|eye doctor|skin doctor"
-    r"|heart doctor|gyna?ecolog\w+|ob ?gyn|pa?ediatric\w*|neurolog\w+|psychiatr\w+|psycholog\w+|urolog\w+|oncolog\w+"
-    r"|ent|physio\w*)\b"
-)
 BODY_PART = (
     r"(?:knees?|back|spine|hips?|shoulders?|elbows?|wrists?|ankles?|foot|feet|hands?|fingers?|thumbs?|toes?|neck|arms?"
     r"|legs?|bones?|joints?)"
@@ -142,7 +138,7 @@ def start_booking(state: CallState) -> dict:
     }
     request = plain(state.request_text or "")
     named = [specialty for specialty, pattern in NAMED.items() if pattern.search(request)]
-    if OTHER_NAMED.search(request) and not named:
+    if OTHER_SPECIALTY.search(request) and not named:
         return {**update, "handoff_reason": "other_specialty"}
     if len(named) == 1 and not NEGATED.search(request):
         return {**update, **use_specialty(state, named[0], request)}
@@ -167,7 +163,7 @@ def hear_specialty(state: CallState) -> dict:
     if SOMETHING_ELSE.fullmatch(text):
         return {"awaiting": None, "handoff_reason": "other_specialty"}
     found = [s for s in NAMED if NAMED[s].search(text) or ANSWERS[s].search(text)]
-    if len(found) == 1 and not NEGATED.search(text) and not OTHER_NAMED.search(text):
+    if len(found) == 1 and not NEGATED.search(text) and not OTHER_SPECIALTY.search(text):
         return use_specialty(state, found[0], text)
     reply = ask_json(about_last_message(state, prompts.FIND_SPECIALTY), SpecialtyAnswer)
     if reply.emergency:
@@ -302,5 +298,6 @@ def book(state: CallState) -> dict:
     return {
         "awaiting": None, "candidate_slots": [], "chosen_slot": None, "booking_key": None, "unclear_count": 0,
         "target_appointment": None,
+        "done": [*state.done, f"{'moved a visit to' if moving else 'booked'} {spoken(visit.slot.start)} with {visit.slot.clinician}"],
         **say(prompts.see_you(spoken(visit.slot.start)), prompts.MOVED if moving else prompts.BOOKED),
     }

@@ -176,8 +176,10 @@ def hear_cancel_confirmation(state: CallState) -> dict:
         return left
     text = plain(state.messages[-1].text)
     if (CONFIRMED.fullmatch(text) or CONFIRMED_CANCEL.fullmatch(text)) and not ONLY_THANKS.fullmatch(text):
-        cancel_appointment(state.target_appointment.id)
+        visit = state.target_appointment
+        cancel_appointment(visit.id)
         return {
+            "done": [*state.done, f"cancelled the visit on {spoken(visit.slot.start)}"],
             "awaiting": None, "target_appointment": None, "upcoming": [], "unclear_count": 0,
             **say(prompts.CANCELLED),
         }

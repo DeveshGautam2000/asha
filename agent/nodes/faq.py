@@ -23,4 +23,4 @@ def answer_question(state: CallState) -> dict:
     answer = search_faq(question)
     if answer is None:
         return {"handoff_reason": "low_faq_confidence"}
-    return {"messages": [Message(role="asha", text=answer)]}
+    return {"done": [*state.done, "answered a general question"], "messages": [Message(role="asha", text=answer)]}

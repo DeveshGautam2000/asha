@@ -108,11 +108,15 @@ def test_a_body_part_is_not_asked_for_twice():
     assert (state.awaiting, state.visit_reason) == ("time", "it's my knee")
 
 
-@pytest.mark.parametrize("text", ["Something else", "I need a dermatologist"])
-def test_other_specialties_go_to_the_right_team(model, text):
+@pytest.mark.parametrize("text, team", [
+    ("Something else", "the specialist referrals team"),
+    ("I need a dermatologist", "the dermatology team"),
+    ("my eyesight is getting worse", "the eye care team"),
+])
+def test_other_specialties_go_to_the_right_team(model, text, team):
     model.replies.append({"emergency": False, "specialty": "other"})
     state = talk(*READY, text)
-    assert (state.handoff_reason, state.ended, said(state)) == ("other_specialty", True, prompts.HANDOFF_RIGHT_TEAM)
+    assert (state.handoff_reason, state.ended, said(state)) == ("other_specialty", True, prompts.connecting_to(team))
 
 
 def test_the_model_sorts_other_wording(model):

@@ -10,7 +10,9 @@ from agent.graph import start_call, take_turn
 from agent.nodes import intent
 from agent.nodes.faq import MEDICAL
 from agent.nodes.wrap_up import plain
-from agent.prompts import ANYTHING_ELSE, HANDOFF, HANDOFF_NOTES
+from agent.prompts import ANYTHING_ELSE, HANDOFF_NOTES
+
+HANDOFF = "Connecting you to the front desk."
 
 MODEL = Path.home() / ".cache/chroma/onnx_models/all-MiniLM-L6-v2/onnx/model.onnx"
 
@@ -106,7 +108,7 @@ def test_medical_questions_go_to_staff(heard_as):
     heard_as("medical")
     state = ask("why does my knee click")
     assert (state.handoff_reason, state.messages[-1].note) == ("medical_question", HANDOFF_NOTES["medical_question"])
-    assert state.tool_calls == []
+    assert [call.name for call in state.tool_calls] == ["handoff"]  # no search
 
 
 @pytest.mark.parametrize("text", [
@@ -117,7 +119,8 @@ def test_medical_questions_go_to_staff(heard_as):
 def test_medical_questions_sorted_as_general_ones_are_still_caught(heard_as, text):
     heard_as("faq")
     state = ask(text)
-    assert (state.handoff_reason, state.tool_calls) == ("medical_question", [])
+    assert state.handoff_reason == "medical_question"
+    assert [call.name for call in state.tool_calls] == ["handoff"]  # no search
 
 
 @pytest.mark.parametrize("text", [

@@ -3,7 +3,9 @@ import pytest
 from agent import tools
 from agent.graph import start_call, take_turn
 from agent.nodes import intent
-from agent.prompts import ANYTHING_ELSE, GOODBYE, HANDOFF
+from agent.prompts import ANYTHING_ELSE, GOODBYE
+
+HANDOFF = "Connecting you to the front desk."
 
 PARKING = "Parking is free in the garage next to the main entrance."
 MAYA = "Maya Fernandes, 14 March 1988"

@@ -105,7 +105,7 @@ def test_an_emergency_stops_the_call_at_any_step(caller, before):
     assert caller.say("Actually, I have chest pain") == "Call your local emergency number now."
     assert caller.state == {**caller.state, "path": "human", "step": "staff", "emergency": True, "ended": True}
     assert caller.replies == []
-    assert [call["name"] for call in caller.last["tool_calls"]] in (["emergency_check"], [])
+    assert [call["name"] for call in caller.last["tool_calls"]] == ["emergency_check", "handoff"]
     if caller.last["diary"]:
         assert caller.times("held") == caller.times("open") == []
 
@@ -126,7 +126,7 @@ def test_staff_messages_match_the_design(caller):
     known.say("Book a visit", MAYA, "Talk to a person")
     assert known.note == "They will see what you've told me, so you won't need to repeat it."
     other = Caller()
-    assert other.say("Book a visit", MAYA, "Something else") == "Connecting you to the right team."
+    assert other.say("Book a visit", MAYA, "Something else") == "Connecting you to the specialist referrals team."
 
 
 def test_questions_are_answered_on_the_page(caller):

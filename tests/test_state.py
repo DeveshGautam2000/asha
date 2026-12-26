@@ -4,7 +4,7 @@ import pytest
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
-from agent.state import Appointment, CallState, Message, Slot
+from agent.state import Appointment, CallState, Message, Request, Slot
 
 SLOT = Slot(id=38, start="2027-01-05T10:00", minutes=60, clinician="Dr. Lena Ortiz", specialty="primary_care")
 
@@ -17,6 +17,9 @@ def full_state() -> CallState:
             Message(role="patient", text="Thanks, José 👍"),
         ],
         intent="change_cancel",
+        request_text="move my visit",
+        pending_requests=[Request(intent="faq", text="where do I park?")],
+        unclear_count=1,
         verified_patient_id=1,
         verification_attempts=1,
         specialty="primary_care",
@@ -30,7 +33,7 @@ def full_state() -> CallState:
 
 def test_holds_everything_the_spec_lists():
     assert set(CallState.model_fields) == {
-        "call_id", "messages", "intent", "verified_patient_id", "verification_attempts", "specialty",
+        "call_id", "messages", "intent", "request_text", "pending_requests", "unclear_count", "verified_patient_id", "verification_attempts", "specialty",
         "candidate_slots", "chosen_slot", "target_appointment", "handoff_reason", "ended",
     }
 

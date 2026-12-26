@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from agent.graph import start_call
+from agent.prompts import CLARIFY_NEED
 from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply
 from mock_epic.seed import BUSY, CLINICIANS, FREE
 
@@ -197,7 +198,7 @@ class Call:
         if self.unclear > 1:
             return self.hand_off("I'm not sure I can help with that, but they can.")
         self.step = "need"
-        return self.say("Would you like to book, change a visit, or ask a question?")
+        return self.say(CLARIFY_NEED)
 
     def at_anything_else(self, text: str, slot_id: str | None) -> ChatResponse:
         if NO.match(text):

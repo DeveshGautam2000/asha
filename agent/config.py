@@ -1,6 +1,7 @@
 """Settings, read from environment variables and .env."""
 
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field, SecretStr
@@ -22,3 +23,8 @@ class Settings(BaseSettings):
 
     def today(self) -> date:
         return self.asha_today or date.today()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

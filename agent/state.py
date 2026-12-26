@@ -26,6 +26,15 @@ class Message(BaseModel):
     note: str | None = None  # Asha's optional smaller second line
 
 
+class Request(BaseModel):
+    """One thing the patient asked for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    intent: Intent
+    text: str
+
+
 class Slot(BaseModel):
     id: int
     start: NaiveDatetime  # clinic local time
@@ -51,7 +60,10 @@ class CallState(BaseModel):
     call_id: str = Field(min_length=1)
     # Nodes return only their new messages; LangGraph adds them to the end.
     messages: Annotated[list[Message], operator.add] = []
-    intent: Intent | None = None
+    intent: Intent | None = None  # of the request being handled now
+    request_text: str | None = None
+    pending_requests: list[Request] = []  # still to handle, in order
+    unclear_count: int = Field(default=0, ge=0)  # unclear messages in a row
     verified_patient_id: int | None = None
     verification_attempts: int = Field(default=0, ge=0)  # failed ones
     specialty: Specialty | None = None

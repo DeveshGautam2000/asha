@@ -5,14 +5,13 @@ import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta
-from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query
 from pydantic import NaiveDatetime
 from sqlmodel import Session, select
 
-from agent.config import Settings
+from agent.config import Settings, get_settings
 from mock_epic.db import begin_write, engine, get_session
 from mock_epic.models import (
     Appointment,
@@ -33,11 +32,6 @@ from mock_epic.models import (
 from mock_epic.seed import seed
 
 MAX_SLOTS = 5
-
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
-
 
 def get_today(settings: Annotated[Settings, Depends(get_settings)]) -> date:
     return settings.today()

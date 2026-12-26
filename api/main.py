@@ -25,7 +25,7 @@ def reset(request: ResetRequest) -> ChatResponse:
 
 @app.post("/chat")
 def chat(request: ChatRequest) -> ChatResponse:
-    # Scripted until the conversation stories (US-2.1 onwards).
+    # Scripted until the graph in agent/ can handle a whole call.
     return canned.reply(request.call_id, request.text, request.slot_id)
 
 

@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from agent.config import Settings
-from api.canned import GREETING
+from agent.prompts import GREETING
 from api.main import app as agent_app
 from mock_epic.main import app as epic_app
 

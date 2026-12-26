@@ -1,16 +1,17 @@
 """Scripted replies, so the chat page can be tried before the real agent exists.
 
-Temporary: US-2.1 onwards replaces this. It uses the sample week and never calls mock Epic.
+Temporary: the graph in agent/ takes over story by story. The greeting already comes from there.
+It uses the sample week and never calls mock Epic.
 """
 
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
+from agent.graph import start_call
 from api.schemas import CallProgress, ChatResponse, Diary, DiaryBlock, Message, QuickReply
 from mock_epic.seed import BUSY, CLINICIANS, FREE
 
-GREETING = "Hi, I'm Asha, the clinic's automated assistant. How can I help today?"
 ASK_IDENTITY = "What is your full name and date of birth?"
 ANYTHING_ELSE = "Anything else I can help with?"
 SAMPLE_MONDAY = date(2027, 1, 4)
@@ -280,7 +281,7 @@ def start(call_id: str) -> ChatResponse:
     while len(calls) >= MAX_CALLS:
         del calls[next(iter(calls))]
     calls[call_id] = Call()
-    return calls[call_id].say(GREETING)
+    return calls[call_id].say(start_call(call_id).messages[-1].text)
 
 
 def reply(call_id: str, text: str, slot_id: str | None) -> ChatResponse:

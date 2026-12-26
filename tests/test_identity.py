@@ -140,7 +140,6 @@ def test_an_outage_does_not_count_as_a_failed_attempt(engine, client_for, monkey
     monkeypatch.setattr(tools, "get_client", lambda: broken)
     state = talk("Book a visit")
     before = state.model_copy(deep=True)
-    with pytest.raises(Exception) as error:
+    with pytest.raises(tools.EHRError, match="^GET /Patient: 503"):
         take_turn(state, MAYA)
-    assert type(error.value).__name__ == "HTTPStatusError"
     assert state == before

@@ -11,6 +11,7 @@ Learning replica of a clinic scheduling assistant. `SPEC.md` is the source of tr
 ## Rules
 - Fake data only. No real names, hospital content or credentials. Patient turns go to a hosted model.
 - The only model provider is OpenRouter. No local model.
+- Never log what the patient typed. Log through `agent/logs.py`, which masks names, dates of birth and phone numbers.
 - Never read out, log or commit the API key. It lives in `.env`, which is gitignored.
 - Don't change the tech stack in SPEC.md section 2 without asking.
 - Use code for buttons, yes/no and dates. Use the model only for free text: the free tier has a daily limit.

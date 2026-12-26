@@ -53,10 +53,10 @@ class CallState(BaseModel):
     """Everything known about a call.
 
     `model_dump_json()` includes what the patient said, so names and dates of birth.
-    Redact it before writing it to a log (US-4.3).
+    Never write it to a log; see agent/logs.py for what is logged.
     """
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, hide_input_in_errors=True)
 
     call_id: str = Field(min_length=1)
     # Nodes return only their new messages; LangGraph adds them to the end.

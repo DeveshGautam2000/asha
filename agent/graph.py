@@ -7,6 +7,8 @@ from collections.abc import Callable
 
 from langgraph.graph import END, START, StateGraph
 
+from agent.config import get_settings
+from agent.logs import log_turn, traced
 from agent.nodes.greeting import greet
 from agent.nodes.handoff import hand_off, stop_for_emergency
 from agent.nodes.identity import ask_identity, check_identity
@@ -19,6 +21,7 @@ from agent.nodes.wrap_up import (
     not_built_yet,
     say_goodbye,
 )
+from agent.personal_details import read_details
 from agent.safety import is_emergency
 from agent.state import CallState, Message
 
@@ -84,9 +87,9 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
         greet, understand, clarify, next_request, ask_identity, check_identity,
         ask_anything_else, ask_what_else, say_goodbye, hand_off, stop_for_emergency,
     ):
-        graph.add_node(node.__name__, node)
+        graph.add_node(node.__name__, traced(node.__name__, node))
     for intent, branch in branches.items():
-        graph.add_node(intent, branch)
+        graph.add_node(intent, traced(intent, branch))
         graph.add_conditional_edges(intent, after_branch, ["next_request", "ask_anything_else", "hand_off", END])
 
     graph.add_conditional_edges(
@@ -107,9 +110,25 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
 graph = build_graph()
 
 
+def names_in(state: CallState) -> set[str]:
+    """Names the patient may have just given, so the logs can mask them."""
+    names = {state.given_name}
+    if state.messages:
+        names.add(read_details(state.messages[-1].text, get_settings().today())[0])
+    full_names = {name for name in names if name}
+    return full_names | {word for name in full_names for word in name.split() if len(word) > 2}
+
+
+def run(state: CallState, graph) -> CallState:
+    with log_turn(state, names_in(state) if state.awaiting == "identity" else set()) as finish:
+        after = CallState.model_validate(graph.invoke(state))
+        finish(after)
+        return after
+
+
 def start_call(call_id: str) -> CallState:
     """Begin a call: Asha greets the patient."""
-    return CallState.model_validate(graph.invoke(CallState(call_id=call_id)))
+    return run(CallState(call_id=call_id), graph)
 
 
 def take_turn(state: CallState, text: str, graph=graph) -> CallState:
@@ -117,4 +136,4 @@ def take_turn(state: CallState, text: str, graph=graph) -> CallState:
     if state.ended and (state.handoff_reason == "emergency" or not is_emergency(text)):
         return state
     said = Message(role="patient", text=text)
-    return CallState.model_validate(graph.invoke(state.model_copy(update={"messages": [*state.messages, said]})))
+    return run(state.model_copy(update={"messages": [*state.messages, said]}), graph)

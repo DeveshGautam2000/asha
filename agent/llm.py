@@ -7,6 +7,7 @@ from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, ValidationError
 
 from agent.config import get_settings
+from agent.logs import tool_call
 
 TIMEOUT_SECONDS = 20  # for one model
 TOTAL_SECONDS = 50  # for all of them together; the chat page gives up after 60
@@ -49,25 +50,26 @@ def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T
             problems.append("out of time")
             break
         try:
-            response = client.chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=0,
-                timeout=min(TIMEOUT_SECONDS, time_left),
-                max_tokens=4000,  # free models often think first, which counts towards this
-                response_format={
-                    "type": "json_schema",
-                    "json_schema": {"name": answer.__name__, "strict": True, "schema": answer.model_json_schema()},
-                },
-                extra_body={
-                    # Only use providers that really support response_format.
-                    "provider": {"require_parameters": True},
-                    "reasoning": {"effort": effort},
-                },
-            )
-            # OpenRouter can report a provider's failure as a reply without choices.
-            content = response.choices[0].message.content if response.choices else None
-            return answer.model_validate_json(content or "")
+            with tool_call(f"model {model}"):
+                response = client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=0,
+                    timeout=min(TIMEOUT_SECONDS, time_left),
+                    max_tokens=4000,  # free models often think first, which counts towards this
+                    response_format={
+                        "type": "json_schema",
+                        "json_schema": {"name": answer.__name__, "strict": True, "schema": answer.model_json_schema()},
+                    },
+                    extra_body={
+                        # Only use providers that really support response_format.
+                        "provider": {"require_parameters": True},
+                        "reasoning": {"effort": effort},
+                    },
+                )
+                # OpenRouter can report a provider's failure as a reply without choices.
+                content = response.choices[0].message.content if response.choices else None
+                return answer.model_validate_json(content or "")
         except (OpenAIError, ValidationError) as error:
             problems.append(f"{model}: {type(error).__name__}")
     # "from None" because the original error can quote the conversation.

@@ -4,6 +4,7 @@
     uv run python evals/run_evals.py --offline   with prepared AI replies, so no requests
     uv run python evals/run_evals.py --only emergency
     uv run python evals/run_evals.py --judge     also scores politeness and brevity (1 more request)
+    uv run python evals/run_evals.py --lines     prints each result as a line of JSON, for the Tests page
 
 Each conversation gets its own fresh clinic in memory. Nothing touches the real mock Epic database.
 """
@@ -74,6 +75,7 @@ class Expected(Strict):
 
 class Scenario(Strict):
     name: str
+    should: str = ""  # in a few words, for staff
     setup: Setup = Setup()
     turns: list[Turn] = Field(min_length=1)
     expect: Expected
@@ -152,6 +154,11 @@ class Result(BaseModel):
     model_requests: int
     seconds: float
     longest_reply: int  # in words
+    should: str
+    # Only for a failure, in plain words for staff
+    said: list[str] = []
+    expected: list[str] = []
+    actual: list[str] = []
     transcript: list[str]
 
 
@@ -187,7 +194,33 @@ def too_long(reply: str) -> list[str]:
     return [f"too long: {words} words, and the most is {MAX_WORDS}: {reply!r}"] if words > MAX_WORDS else []
 
 
-def compare(expect: Expected, state: CallState, path: list[str], before: set[str], after: set[str]) -> list[str]:
+PLAIN = {
+    "new_appointment": "booking a visit", "change_cancel": "changing a visit", "faq": "a clinic question",
+    "medical": "a medical question", "human": "asking for a person", "unknown": "something unclear",
+    "ehr_error": "clinic system down", "low_faq_confidence": "no answer", "repeated_unknown": "not understood",
+}
+
+
+def in_words(key: str, value: object) -> str:
+    """One expected or actual result, for staff."""
+    if key in ("added", "removed"):
+        verb = "Booked" if key == "added" else "Cancelled or freed"
+        return f"{verb}: {'; '.join(value)}" if value else f"{verb} nothing"
+    if key == "handoff":
+        return f"Sent the call to staff ({PLAIN.get(value, value.replace('_', ' '))})" if value else "Didn't send the call to staff"
+    if key == "team":
+        return f"Chose {value}" if value else "Chose no team"
+    if key == "anything_else":
+        return "Asked if anything else was needed" if value else "Didn't ask if anything else was needed"
+    if key == "ended":
+        return "Finished the call" if value else "Didn't finish the call"
+    return f"Handled: {', then '.join(PLAIN.get(kind, kind) for kind in value) or 'nothing'}"
+
+
+def compare(
+    expect: Expected, state: CallState, path: list[str], before: set[str], after: set[str],
+) -> dict[str, tuple[object, object]]:
+    """What was expected and what happened, where they differ."""
     found = {
         "path": path,
         "added": sorted(after - before),
@@ -198,11 +231,12 @@ def compare(expect: Expected, state: CallState, path: list[str], before: set[str
         "ended": state.ended,
     }
     wanted = {**expect.model_dump(), "added": sorted(expect.added), "removed": sorted(expect.removed)}
-    return [f"{key}: expected {wanted[key]}, got {found[key]}" for key in found if found[key] != wanted[key]]
+    return {key: (wanted[key], found[key]) for key in found if found[key] != wanted[key]}
 
 
 def run_scenario(scenario: Scenario, offline: bool) -> Result:
     started, problems, transcript, status = perf_counter(), [], [], None
+    said, expected, actual = [], [], []
     with clinic(scenario.setup) as (connection, engine), capture_logs() as logs:
         before = diary(engine)
         state = start_call("eval")
@@ -216,6 +250,7 @@ def run_scenario(scenario: Scenario, offline: bool) -> Result:
                     break
                 connection.down = number >= (scenario.setup.outage_from_turn or len(scenario.turns) + 1)
                 transcript.append(f"Patient: {turn.say}")
+                said.append(turn.say)
                 ask = prepared(turn) if offline else ask_json
                 since = len(state.messages) + 1
                 with (
@@ -229,15 +264,23 @@ def run_scenario(scenario: Scenario, offline: bool) -> Result:
                 problems += too_long(reply)
                 if turn.asha is not None and reply != turn.asha:
                     problems.append(f"after {turn.say!r}: expected {turn.asha!r}, got {reply!r}")
+                    expected.append(f"After “{turn.say}”, say “{turn.asha}”")
+                    actual.append(f"After “{turn.say}”, said “{reply}”")
         except LLMError as error:
             status, problems = "not run", [f"the AI didn't answer: {error}"]
         except Exception as error:  # one broken conversation must not stop the rest
             problems.append(f"{type(error).__name__}: {error}")
         else:
-            problems += compare(scenario.expect, state, path_taken(logs), before, diary(engine))
+            for key, (wanted, found) in compare(scenario.expect, state, path_taken(logs), before, diary(engine)).items():
+                problems.append(f"{key}: expected {wanted}, got {found}")
+                expected.append(in_words(key, wanted))
+                actual.append(in_words(key, found))
     calls = [call["tool"] for line in logs for call in line.get("tool_calls", [])]
+    status = status or ("fail" if problems else "pass")
+    failed = status == "fail"
     return Result(
-        name=scenario.name, status=status or ("fail" if problems else "pass"), problems=problems,
+        name=scenario.name, status=status, problems=problems, should=scenario.should,
+        said=said if failed else [], expected=expected if failed else [], actual=(actual or problems) if failed else [],
         model_requests=sum(tool.startswith("model ") for tool in calls),
         seconds=round(perf_counter() - started, 1),
         longest_reply=max(len(reply.split()) for reply in replies), transcript=transcript,
@@ -312,12 +355,18 @@ def main(arguments: list[str] | None = None, folder: Path = RESULTS) -> int:
     parser.add_argument("--offline", action="store_true", help="use prepared AI replies, so no requests")
     parser.add_argument("--only", default="", help="run only conversations with this in their name")
     parser.add_argument("--judge", action="store_true", help="also score politeness and brevity (1 more request)")
+    parser.add_argument("--lines", action="store_true", help="print each result as a line of JSON and save no file")
     options = parser.parse_args(arguments)
 
     scenarios = [scenario for scenario in load_scenarios() if options.only.lower() in scenario.name.lower()]
     if not scenarios:
         print(f"No conversation has {options.only!r} in its name.")
         return 1
+    if options.lines:
+        print(json.dumps({"total": len(scenarios)}), flush=True)
+        for scenario in scenarios:
+            print(run_scenario(scenario, options.offline).model_dump_json(), flush=True)
+        return 0
     results = [run_scenario(scenario, options.offline) for scenario in scenarios]
     scores, finished = {}, [result for result in results if result.status != "not run"]
     if options.judge and finished:

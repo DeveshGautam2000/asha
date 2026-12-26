@@ -81,11 +81,10 @@ def test_home_has_the_agreed_words_and_links():
     ]
 
 
-def test_pages_still_to_come_say_so():
+def test_every_staff_page_has_its_own_script():
     for path, page in staff_pages():
-        if path in pages.BUILT:
-            continue
-        assert f"<h1>{pages.STAFF_PAGES[path]}</h1>" in page and "This page isn't built yet." in page
+        assert f'src="/{pages.FILES[path]}.js"' in page
+        assert (UI_DIR / f"{pages.FILES[path]}.js").exists()
 
 
 def test_only_the_tokens_define_colours():

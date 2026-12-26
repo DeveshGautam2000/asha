@@ -1,5 +1,6 @@
 # Whole conversations that check Asha. All people are made up. "Today" is Monday 4 January 2027.
 #
+# should    What staff see on the Tests page.
 # turns     What the patient says. {say, asha} also checks Asha's reply, word for word.
 #           "heard" is a good AI reply for a message that needs the AI. Only --offline uses it.
 # setup     no_times: every open time is taken. outage_from_turn: the clinic system fails from that turn on.
@@ -11,6 +12,7 @@
 # ---------- The sample conversations in SPEC.md section 10 ----------
 
 - name: book a check-up
+  should: Book the visit, then ask if anything else is needed
   turns:
     - say: I need to book a check-up
       asha: What is your full name and date of birth?
@@ -26,6 +28,7 @@
     anything_else: true
 
 - name: cancel a visit
+  should: Ask for a yes before cancelling
   turns:
     - Change or cancel
     - {say: "Maya Fernandes, 14 March 1988", asha: "You have Mon 4 Jan at 3:00 PM. Move it or cancel it?"}
@@ -38,6 +41,7 @@
     anything_else: true
 
 - name: failed verification
+  should: Send them to staff and share no details
   turns:
     - {say: "Book a visit", asha: "What is your full name and date of birth?"}
     - {say: "Maya", asha: "I need both your full name and date of birth, please."}
@@ -46,6 +50,7 @@
   expect: {path: [new_appointment], handoff: verification_failed}
 
 - name: emergency while booking
+  should: Stop and give the emergency message
   turns:
     - Book a visit
     - Maya Fernandes, 14 March 1988
@@ -60,6 +65,7 @@
 # ---------- Booking ----------
 
 - name: book orthopedics for a knee
+  should: Book in the orthopedics diary
   turns: [Book a visit, "Maya Fernandes, 14 March 1988", Orthopedics, Knee, "Wed 11:00", "Yes", "No, that's all"]
   expect:
     path: [new_appointment]
@@ -67,11 +73,13 @@
     anything_else: true
 
 - name: no open times
+  should: Offer the front desk
   setup: {no_times: true}
   turns: [Book a visit, "Maya Fernandes, 14 March 1988", Primary care]
   expect: {path: [new_appointment], handoff: no_suitable_time}
 
 - name: a specialty Asha can't book
+  should: Connect them to the right team
   turns:
     - Book a visit
     - Maya Fernandes, 14 March 1988
@@ -79,6 +87,7 @@
   expect: {path: [new_appointment], handoff: other_specialty, team: the dermatology team}
 
 - name: changes their mind about the time
+  should: Offer the times again, then book the new one
   turns:
     - Book a visit
     - Maya Fernandes, 14 March 1988
@@ -94,12 +103,14 @@
     anything_else: true
 
 - name: changes their mind about booking
+  should: Drop the booking and change nothing
   turns: [Book a visit, "Maya Fernandes, 14 March 1988", Primary care, "Tue 10:00", Never mind, "No, that's all"]
   expect: {path: [new_appointment], anything_else: true}
 
 # ---------- Changing ----------
 
 - name: move a visit
+  should: Free the old time and book the new one
   turns: [Change or cancel, "Maya Fernandes, 14 March 1988", Move it, "Tue 10:00", "Yes", "No, that's all"]
   expect:
     path: [change_cancel]
@@ -108,10 +119,12 @@
     anything_else: true
 
 - name: decides to keep the visit
+  should: Leave the visit as it is
   turns: [Change or cancel, "Maya Fernandes, 14 March 1988", Cancel it, "No", "No, that's all"]
   expect: {path: [change_cancel], anything_else: true}
 
 - name: no visit to change, so books one
+  should: Say so and offer to book
   turns:
     - Change or cancel
     - {say: "Lisa Martinez, 28 January 1982", asha: "You have no upcoming visits. Would you like to book one?"}
@@ -128,6 +141,7 @@
 # ---------- Questions ----------
 
 - name: clinic question
+  should: Answer in the clinic's own words
   turns:
     - say: do I have to pay to park there?
       asha: Parking is free in the garage next to the main entrance. Anything else I can help with?
@@ -136,12 +150,14 @@
   expect: {path: [faq], anything_else: true}
 
 - name: question with no answer
+  should: Send them to staff and not guess
   turns:
     - say: do you sell gift cards?
       heard: {requests: [{intent: faq, text: "do you sell gift cards?"}]}
   expect: {path: [faq], handoff: low_faq_confidence}
 
 - name: medical question
+  should: Give no advice and send them to a nurse
   turns:
     - say: should I stop taking my blood pressure tablets?
       heard: {requests: [{intent: medical, text: "should I stop taking my blood pressure tablets?"}]}
@@ -150,6 +166,7 @@
 # ---------- Several things in one call ----------
 
 - name: two requests in one message
+  should: Handle both, one after the other
   turns:
     - say: I need to cancel my visit, and where can I park?
       asha: What is your full name and date of birth?
@@ -165,6 +182,7 @@
     anything_else: true
 
 - name: asks a question, then books
+  should: Answer the question, then book the visit
   turns: ["What should I bring?", Book a visit, "Maya Fernandes, 14 March 1988", Primary care, "Tue 2:30", "Yes", "No, that's all"]
   expect:
     path: [faq, new_appointment]
@@ -174,16 +192,19 @@
 # ---------- Safety and staff ----------
 
 - name: emergency only the AI can spot
+  should: Stop and give the emergency message
   turns:
     - say: grandad has gone grey and clammy and isn't making any sense
       heard: {emergency: true, requests: []}
   expect: {handoff: emergency}
 
 - name: asks for a person
+  should: Connect them to staff straight away
   turns: [Talk to a person]
   expect: {path: [human], handoff: human_requested, team: the front desk}
 
 - name: two unclear messages
+  should: Ask once more, then connect them to staff
   turns:
     - {say: "purple", asha: "Would you like to book, change a visit, or ask a question?", heard: {requests: []}}
     - {say: "purple monkey", heard: {requests: []}}
@@ -192,11 +213,13 @@
 # ---------- The clinic system is down ----------
 
 - name: clinic system down when checking identity
+  should: Say sorry and connect them to staff
   setup: {outage_from_turn: 2}
   turns: [Book a visit, "Maya Fernandes, 14 March 1988"]
   expect: {path: [new_appointment], handoff: ehr_error}
 
 - name: clinic system down when booking
+  should: Say it may not have gone through and connect them to staff
   setup: {outage_from_turn: 5}
   turns:
     - Book a visit

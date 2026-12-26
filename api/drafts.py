@@ -48,7 +48,7 @@ def draft(row: CallRecord, turns: list[CallTurn]) -> str:
         lines.append("# - Going back and changing an answer only work on the page, so rewrite the turns marked below.")
     if row.identity == "confirmed" and "Name and date of birth given" not in said:
         lines.append("# - They came from My visits, already signed in. Add the turn where Asha asks who they are.")
-    lines += [f"- name: {quoted(f'DRAFT {row.id}')}", "  turns:"]
+    lines += [f"- name: {quoted(f'DRAFT {row.id}')}", '  should: "Write here what Asha should have done"', "  turns:"]
     identity = [number for number, text in enumerate(said) if text == "Name and date of birth given"]
     for number, text in enumerate(said):
         if number in identity:

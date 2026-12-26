@@ -1,0 +1,31 @@
+<div class="practice">
+  <div class="practice-main">
+    <div class="practice-top">
+      <div class="practice-title">
+        <h1 id="title">Practice calls</h1>
+        <p id="status" role="status">One moment.</p>
+      </div>
+      <button class="btn btn-primary" id="run" type="button" hidden>Run them again</button>
+    </div>
+    <div class="practice-note" id="ai-note" hidden>
+      <span id="ai-cost">These use prepared replies. The real AI needs about 10 of the day's 50 free requests.</span>
+      <button class="link" id="run-ai" type="button" aria-describedby="ai-cost">Use the real AI</button>
+    </div>
+    <p class="error" id="problem" role="alert" hidden></p>
+    <div class="practice-scroll" id="table" hidden>
+      <table>
+        <thead><tr><th scope="col">The caller</th><th scope="col">What Asha should do</th><th scope="col">Last 8 runs, newest last</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="practice-key" id="key" hidden><span><i class="pass"></i> Went right</span><span><i class="fail">&times;</i> Went wrong</span><span><i class="unrun">&ndash;</i> The AI didn't answer</span></p>
+  </div>
+  <section class="failure" id="failure" aria-labelledby="failure-title" hidden>
+    <div><h2 id="failure-title"></h2><p id="times"></p></div>
+    <div><h3>The caller said</h3><ul class="said" id="said"></ul></div>
+    <div><h3>Asha should</h3><p id="should"></p><ul id="expected"></ul></div>
+    <div><h3>Asha did</h3><ul id="actual"></ul></div>
+    <div class="look"><h3>Where to look</h3><p>Run this in the project folder. It says where the whole conversation is saved:</p><code id="command"></code></div>
+  </section>
+</div>
+<script src="/practice.js"></script>

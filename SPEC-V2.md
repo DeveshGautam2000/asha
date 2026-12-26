@@ -301,3 +301,10 @@ Where this section and the rest of the spec disagree, this section wins.
   "Do you give travel vaccines?" and "Do you do flu jabs?" score 0.6.
 - **Length:** an answer can have 30 words and two sentences. "Anything else I can help with?" follows it, so a reply with a
   long answer can come to 36 words.
+- **Tests page (B-3):** the practice conversations run in a program of their own, each with a fresh clinic in memory. That is
+  the separate test database: no file is used, and patients using Asha meanwhile notice nothing. They use the answers in
+  `faq/`, not what staff wrote.
+- **Runs** are saved once they finish, so a run that stops halfway isn't counted. Runs from the terminal aren't shown.
+  `test_runs` also has `real_ai`, and `test_results` has `should` and `said`. A result can also be "the AI didn't answer".
+- **The panel** shows the newest failure in the last 8 runs, or nothing if there was none. "Where to look" gives a command
+  that saves the whole conversation, because code can't tell which step is at fault.

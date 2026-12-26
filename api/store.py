@@ -120,6 +120,34 @@ class Unanswered(AshaTable, table=True):
     asked_at: datetime = Field(index=True)
 
 
+class TestRun(AshaTable, table=True):
+    """The practice conversations, run from the Tests page. Saved only once all of them have finished."""
+
+    __tablename__ = "test_runs"
+    __test__ = False  # not a test, whatever pytest thinks of its name
+
+    id: int | None = Field(default=None, primary_key=True)
+    started_at: datetime
+    finished_at: datetime
+    real_ai: bool  # or prepared replies
+    passed: int
+    total: int
+
+
+class TestResult(AshaTable, table=True):
+    __tablename__ = "test_results"
+    __test__ = False
+
+    id: int | None = Field(default=None, primary_key=True)
+    run_id: int = Field(foreign_key="test_runs.id", index=True)
+    scenario: str
+    should: str
+    passed: bool | None = None  # None if the AI didn't answer
+    said: list[str] = Field(default_factory=list, sa_type=JSON)  # this and the next two only for a failure
+    expected: list[str] = Field(default_factory=list, sa_type=JSON)
+    actual: list[str] = Field(default_factory=list, sa_type=JSON)
+
+
 def connect(url: str, **options) -> Engine:
     engine = create_engine(url, connect_args={"check_same_thread": False}, **options)
     AshaTable.metadata.create_all(engine)

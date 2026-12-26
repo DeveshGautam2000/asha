@@ -28,8 +28,10 @@ STAFF_PAGES = {
     "/staff/answers": "Answers",
     "/staff/tests": "Tests",
 }
-# The others say they aren't built yet.
-BUILT = {"/staff": "desk", "/staff/diary": "diary", "/staff/calls": "calls", "/staff/answers": "answers"}
+FILES = {
+    "/staff": "desk", "/staff/diary": "diary", "/staff/calls": "calls", "/staff/answers": "answers",
+    "/staff/tests": "practice",
+}
 
 
 def part(file: str, /, **values: str) -> str:
@@ -91,7 +93,7 @@ def add_staff_page(path: str, name: str) -> None:
     def show(request: Request) -> Response:
         if not (person := signed_in(request)):  # ended since the check in api/staff.py
             return RedirectResponse("/staff/sign-in", 303)
-        return staff_page(path, part(BUILT[path]) if path in BUILT else part("not-built", name=escape(name)), person)
+        return staff_page(path, part(FILES[path]), person)
 
 
 for path, name in STAFF_PAGES.items():

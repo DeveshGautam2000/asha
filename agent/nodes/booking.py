@@ -353,7 +353,9 @@ def book(state: CallState) -> dict:
             appointment_id = reschedule(MoveQuery(appointment_id=moving.id, slot_id=slot_id))
         else:
             reason = state.visit_reason[:MAX_REASON] if state.visit_reason and state.specialty == "orthopedics" else None
-            query = BookingQuery(patient_id=state.verified_patient_id, slot_id=slot_id, reason=reason)
+            query = BookingQuery(
+                patient_id=state.verified_patient_id, slot_id=slot_id, reason=reason, call_id=state.call_id,
+            )
             appointment_id = book_appointment(query, state.booking_key)
     except TimeTaken:
         return offer_again(state, gone=True)

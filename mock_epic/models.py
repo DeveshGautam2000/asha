@@ -10,6 +10,7 @@ from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
 Specialty = Literal["primary_care", "orthopedics"]
 SlotStatus = Literal["free", "busy"]
 AppointmentStatus = Literal["booked", "cancelled"]
+Booker = Literal["asha", "staff"]
 
 
 def name_key(name: str) -> str:
@@ -81,6 +82,8 @@ class AppointmentCreate(SQLModel):
     patient_id: int
     slot_id: int
     reason: str | None = Field(default=None, max_length=80)
+    booked_by: Booker = "staff"
+    call_id: str | None = Field(default=None, max_length=80)  # the call in which Asha booked it
 
 
 class AppointmentMove(SQLModel):
@@ -106,7 +109,26 @@ class Appointment(SQLModel, table=True):
     slot_id: int = Field(foreign_key="slot.id")
     status: str = "booked"
     reason: str | None = None  # such as "Check-up", or in the patient's words
+    booked_by: str = "staff"
+    call_id: str | None = None
     slot: Slot = Relationship()
+    patient: Patient = Relationship()
+
+
+class DiaryVisit(SQLModel):
+    id: int
+    patient_name: str
+    booked_by: Booker
+    call_id: str | None
+
+
+class DiaryBlock(Block):
+    visit: DiaryVisit | None  # None if the time is free, or kept for something else
+
+
+class DiaryColumn(SQLModel):
+    practitioner: PractitionerRead
+    blocks: list[DiaryBlock]
 
 
 class BookingRequest(SQLModel, table=True):

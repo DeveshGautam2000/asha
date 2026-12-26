@@ -1,4 +1,5 @@
 import re
+from contextlib import closing
 from datetime import date
 
 import pytest
@@ -66,9 +67,14 @@ def staff_store(store, monkeypatch):
 TODAY = date(2027, 1, 4)  # the Monday of the sample conversations
 
 
-@pytest.fixture
-def engine():
-    """A freshly seeded in-memory mock Epic database."""
+def copy_database(source, target):
+    with closing(source.raw_connection()) as old, closing(target.raw_connection()) as new:
+        old.driver_connection.backup(new.driver_connection)
+
+
+@pytest.fixture(scope="session")
+def seeded():
+    """Mock Epic's data, made once because it is slow. Tests only get copies."""
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     seed(engine, TODAY)
     yield engine
@@ -76,10 +82,19 @@ def engine():
 
 
 @pytest.fixture
-def file_engine(tmp_path):
+def engine(seeded):
+    """A freshly seeded in-memory mock Epic database."""
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    copy_database(seeded, engine)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def file_engine(seeded, tmp_path):
     """The same data in a file, where each request has its own connection, as in the real app."""
     engine = create_engine(f"sqlite:///{tmp_path / 'test.sqlite'}", connect_args={"check_same_thread": False})
-    seed(engine, TODAY)
+    copy_database(seeded, engine)
     yield engine
     engine.dispose()
 

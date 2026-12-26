@@ -4,7 +4,7 @@ import pytest
 from sqlmodel import Session, select
 
 from mock_epic.models import Patient
-from mock_epic.seed import fake_patients, seed
+from mock_epic.seed import DIARY_PATIENTS, fake_patients, seed
 
 MAYA = {"name": "Maya Fernandes", "birthdate": "1988-03-14"}
 
@@ -54,4 +54,4 @@ def test_seed_is_repeatable_and_runs_once(engine):
     assert all(date(1940, 1, 1) <= p.birthdate <= date(2005, 12, 31) for p in first)
     seed(engine, date(2027, 1, 4))
     with Session(engine) as session:
-        assert len(session.exec(select(Patient)).all()) == 20
+        assert len(session.exec(select(Patient)).all()) == 20 + len(DIARY_PATIENTS)

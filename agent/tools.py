@@ -110,6 +110,8 @@ class BookingQuery(BaseModel):
     patient_id: int
     slot_id: int
     reason: str | None = None
+    booked_by: Literal["asha"] = "asha"
+    call_id: str | None = None
 
 
 class MoveQuery(BaseModel):
@@ -157,6 +159,23 @@ class Week(BaseModel):
     practitioner: Clinician
     week_start: date
     blocks: list[Block]
+
+
+class DiaryVisit(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    patient_name: str
+    booked_by: Literal["asha", "staff"]
+    call_id: str | None
+
+
+class DiaryBlock(Block):
+    visit: DiaryVisit | None
+
+
+class DiaryColumn(BaseModel):
+    practitioner: Clinician
+    blocks: list[DiaryBlock]
 
 
 def search_slots(query: SlotQuery) -> list[Slot]:
@@ -232,3 +251,10 @@ def clinician_week(clinician_id: int, week_start: date, tries: int = TRIES) -> W
             "GET", f"/Practitioner/{clinician_id}/week", tries, params={"start": week_start.isoformat()}
         )
         return Week.model_validate_json(response.content)
+
+
+def day_diary(day: date) -> list[DiaryColumn]:
+    """Everyone's times on one day, with patients' names. Only for staff pages, never for the conversation."""
+    with tool_call("day_diary"):
+        response = request("GET", "/Diary", params={"date": day.isoformat()})
+        return TypeAdapter(list[DiaryColumn]).validate_json(response.content)

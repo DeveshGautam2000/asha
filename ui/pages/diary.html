@@ -1,0 +1,23 @@
+<div class="diary" id="diary">
+  <div class="diary-top">
+    <div class="diary-title">
+      <h1 id="title" aria-live="polite">Diary</h1>
+      <div class="diary-buttons" role="group" aria-label="Show" id="kinds">
+        <button class="kind" type="button" data-kind="" aria-pressed="true"><i aria-hidden="true"></i><span>Everything</span></button>
+        <button class="kind" type="button" data-kind="open" aria-pressed="false"><i aria-hidden="true"></i><span>Open times</span></button>
+        <button class="kind" type="button" data-kind="asha" aria-pressed="false"><i aria-hidden="true"></i><span>Booked by Asha</span></button>
+        <button class="kind" type="button" data-kind="staff" aria-pressed="false"><i aria-hidden="true"></i><span>Booked by staff</span></button>
+      </div>
+    </div>
+    <div class="diary-buttons" role="group" aria-label="Day" id="days">
+      <button class="day-button" id="last-week" type="button" aria-label="Week before">&lt;</button>
+      <button class="day-button" id="next-week" type="button" aria-label="Week after">&gt;</button>
+    </div>
+  </div>
+  <div class="diary-scroll" id="scroll"><div class="diary-grid" id="grid"></div></div>
+  <div class="diary-foot">
+    <p id="picked" role="status">One moment.</p>
+    <button class="btn btn-secondary" id="again" type="button" hidden>Try again</button>
+  </div>
+</div>
+<script src="/diary.js"></script>

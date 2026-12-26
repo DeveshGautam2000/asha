@@ -65,6 +65,47 @@ main:focus { outline: none; }
 .bars .past { background: var(--teal); }
 .bars .now { background: var(--marigold); }
 
+/* Diary */
+.diary { display: flex; flex-direction: column; min-height: calc(100vh - 68px); padding: 26px 32px 28px; }
+.diary h1 { line-height: 1.04; }
+.diary-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; }
+.diary-title { margin-right: auto; }
+.diary-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.diary-title .diary-buttons { margin-top: 12px; }
+.kind, .day-button { min-height: 46px; padding: 3px 14px 0; border: 2px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--teal); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.kind { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); }
+.kind i { width: 16px; height: 16px; margin-top: -3px; border-radius: 4px; background: var(--line); }
+.kind[data-kind="open"] i { background: var(--marigold); }
+.kind[data-kind="asha"] i { background: var(--teal); }
+.kind[data-kind="staff"] i { border: 2px solid var(--line); background: var(--mist); }
+.kind[aria-pressed="true"] { border-color: var(--teal); font-weight: 700; }
+.day-button { min-height: 48px; font-weight: 600; }
+#last-week, #next-week { width: 44px; padding: 3px 0 0; }
+.kind:hover, .day-button:hover { background: var(--mist); }
+.day-button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: var(--white); }
+.diary-scroll { flex: 1 1 auto; display: flex; margin-top: 18px; overflow-x: auto; }
+.diary-grid { flex: 1 1 auto; display: grid; grid-template-columns: 62px repeat(4, minmax(0, 1fr)); grid-template-rows: 54px repeat(18, minmax(30px, 1fr)); min-height: 600px; padding-bottom: 6px; }
+.doctor { display: contents; }
+.doctor h2 { padding-left: 9px; font-size: 19px; line-height: 1.2; font-weight: 700; }
+.doctor h2 span { display: block; font-size: 18px; font-weight: 400; }
+.hour { padding-top: 6px; border-top: 1px solid var(--line); font-size: 16px; line-height: 1; }
+.hour:first-child { border-top: 3px solid var(--teal); }
+.lunch { display: grid; place-items: center; margin-top: 1px; background: var(--white); color: var(--muted); font-size: 16px; }
+.block { position: relative; display: flex; flex-direction: column; min-width: 0; margin: 2px 3px 1px; padding: 5px 10px; overflow: hidden; border: 0; border-radius: 8px; background: var(--mist); color: var(--teal); font: inherit; line-height: 1.2; text-align: left; cursor: pointer; }
+.block b { max-width: 100%; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.block span { font-size: 16px; }
+.block-short { flex-direction: row; align-items: center; gap: 8px; padding: 3px 10px 0; }
+.block-open { background: var(--marigold); color: var(--ink); }
+.block-asha { background: var(--teal); color: var(--white); }
+.block-blocked { background: var(--white); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.block:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.block.faded { opacity: 0.22; }
+.block[aria-pressed="true"], .block:focus-visible { z-index: 2; }
+.block[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--marigold), 0 0 0 6px var(--teal); }
+.block:focus-visible { outline-offset: -4px; border-radius: 8px; }
+.diary-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; min-height: 64px; margin-top: 16px; padding-top: 14px; border-top: 3px solid var(--teal); }
+.diary-foot p { margin-right: auto; font-size: 21px; font-weight: 600; }
+
 /* Staff sign in */
 .sign-in-page { flex: 1 1 auto; display: flex; }
 .brand { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; width: 46%; padding: 56px; background: var(--teal); color: var(--white); font-size: 92px; line-height: 0.8; font-weight: 700; letter-spacing: -0.03em; }
@@ -248,6 +289,9 @@ main:focus { outline: none; }
   .staff-menu { padding: 10px 16px; }
   .who-is-in { display: none; }
   .desk { flex-direction: column; min-height: 0; }
+  .diary { padding: 20px 16px; }
+  .diary-grid { min-width: 760px; }
+  .day-button { padding: 2px 9px 0; }
   .waiting { width: auto; padding: 24px 16px; }
   .desk-main { padding: 24px 16px; }
   .live li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; }

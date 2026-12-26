@@ -275,3 +275,10 @@ Where this section and the rest of the spec disagree, this section wins.
 - **Live calls** are those with a message in the last 5 minutes.
 - **The patient's phone number** now comes with the record lookup and is kept with the call, so staff can call back even
   when the clinic system is down. It is never logged, sent to the model or said by Asha.
+- **Diary (A-10):** names come from a new mock Epic route, `GET /Diary?date=`, used only by staff pages. The older routes
+  still never say who has a time. Visits have `booked_by`, and `call_id` for "Review the call" in B-1.
+- **Taken times have patients:** the seed adds the 17 people from the Diary design and gives them the taken times from
+  today on, booked by staff. Only visits Asha really booked say so. Moving a visit doesn't change who booked it.
+- **Blocked:** taken times longer than two hours have no patient, like the design's "Surgery block". Open times that have
+  passed say "Not booked". Neither is counted.
+- **Other weeks:** two small buttons beside the days, which the design doesn't show, go to the week before or after.

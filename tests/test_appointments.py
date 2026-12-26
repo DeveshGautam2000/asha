@@ -251,7 +251,8 @@ def test_earlier_visits_come_latest_first(client):
 
 def test_databases_without_reasons_are_upgraded(file_engine):
     with file_engine.begin() as connection:
-        connection.execute(text("ALTER TABLE appointment DROP COLUMN reason"))
+        for column in ("reason", "booked_by", "call_id"):
+            connection.execute(text(f"ALTER TABLE appointment DROP COLUMN {column}"))
         before = connection.execute(text("SELECT id, patient_id, slot_id, status FROM appointment")).all()
     for _ in range(2):
         seed(file_engine, date(2027, 1, 4))
@@ -291,7 +292,7 @@ def test_mayas_visit_is_on_a_monday_still_to_come(today, expected):
     engine = create_engine("sqlite://", poolclass=StaticPool)
     seed(engine, today)
     with Session(engine) as session:
-        coming = select(Appointment).join(Slot).where(Slot.start >= date(2027, 1, 1))
+        coming = select(Appointment).join(Slot).where(Appointment.patient_id == MAYA, Slot.start >= date(2027, 1, 1))
         assert session.exec(coming).one().slot.start.date() == expected
 
 
@@ -300,7 +301,7 @@ def test_her_earlier_visits_do_not_stop_the_monday_one_being_added_later(client)
     for today, expected in ((date(2026, 12, 1), 3), (date(2027, 1, 4), 4), (date(2027, 1, 4), 4)):
         seed(engine, today)  # Monday 4 January is too far ahead the first time
         with Session(engine) as session:
-            assert len(session.exec(select(Appointment)).all()) == expected
+            assert len(session.exec(select(Appointment).where(Appointment.patient_id == MAYA)).all()) == expected
 
 
 def test_restarting_does_not_bring_back_a_cancelled_visit(client, engine):

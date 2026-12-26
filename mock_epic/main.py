@@ -19,6 +19,9 @@ from mock_epic.models import (
     AppointmentMove,
     AppointmentRead,
     BookingRequest,
+    DiaryBlock,
+    DiaryColumn,
+    DiaryVisit,
     Patient,
     PatientRead,
     Practitioner,
@@ -114,6 +117,26 @@ def clinician_week(practitioner_id: int, start: date, session: DbSession) -> dic
     return {"practitioner": practitioner, "week_start": monday, "blocks": list(session.exec(query))}
 
 
+@router.get("/Diary")
+def diary(date: date, session: DbSession) -> list[DiaryColumn]:
+    """Every clinician's times on one day, with who has them. For staff only."""
+    midnight = datetime.combine(date, time())
+    query = (
+        select(Slot, Appointment)
+        .join(Appointment, (Appointment.slot_id == Slot.id) & (Appointment.status == "booked"), isouter=True)
+        .where(Slot.start >= midnight, Slot.start < midnight + timedelta(days=1))
+        .order_by(Slot.start)
+    )
+    blocks: dict[int, list[DiaryBlock]] = {}
+    for slot, visit in session.exec(query):
+        shown = visit and DiaryVisit(
+            id=visit.id, patient_name=visit.patient.name, booked_by=visit.booked_by, call_id=visit.call_id,
+        )
+        blocks.setdefault(slot.practitioner_id, []).append(DiaryBlock(**slot.model_dump(), visit=shown))
+    clinicians = session.exec(select(Practitioner).order_by(Practitioner.id)).all()
+    return [DiaryColumn(practitioner=clinician.model_dump(), blocks=blocks.get(clinician.id, [])) for clinician in clinicians]
+
+
 def claim_slot(session: Session, slot_id: int) -> Slot:
     """Mark a free slot busy. Call begin_write first."""
     slot = session.get(Slot, slot_id)
@@ -142,7 +165,9 @@ def book(
     if session.get(Patient, request.patient_id) is None:
         raise HTTPException(404, "No such patient")
     slot = claim_slot(session, request.slot_id)
-    appointment = Appointment(patient_id=request.patient_id, slot=slot, reason=request.reason)
+    appointment = Appointment(
+        patient_id=request.patient_id, slot=slot, reason=request.reason, booked_by=request.booked_by, call_id=request.call_id,
+    )
     session.add(appointment)
     session.flush()
     result = AppointmentRead.model_validate(appointment)

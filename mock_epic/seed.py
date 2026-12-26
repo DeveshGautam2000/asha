@@ -58,6 +58,14 @@ BUSY = {
 }
 
 
+# More patients, from the Diary design. They have the visits that staff booked.
+DIARY_PATIENTS = [
+    "Ivo Marsh", "Leila Haddad", "Paul Whitcombe", "Grace Adeyemi", "Hugo Brandt", "Nora Quist", "Sami Koivu", "Dana Reyes",
+    "Eli Novak", "Farah Aziz", "Ben Ashworth", "Keiko Mori", "Luis Ferrer", "Anya Petrov", "Marcus Bell", "Tilly Osei",
+    "Joan Vickers",
+]
+LONGEST_VISIT = 120  # minutes. Longer times are kept for something else, such as surgery
+
 # Maya's visits in the past, from the My visits design.
 EARLIER_VISITS = [
     (datetime(2026, 1, 19, 10), "Dr. Lena Ortiz", "Check-up"),
@@ -79,6 +87,13 @@ def fake_patients() -> list[Patient]:
     return [
         Patient(name=name, name_key=name_key(name), birthdate=birthdate, phone=f"555-01{number:02d}")
         for number, (name, birthdate) in enumerate(people)
+    ]
+
+
+def diary_patients() -> list[Patient]:
+    return [
+        Patient(name=name, name_key=name_key(name), birthdate=date(1950 + 3 * number, 6, 1 + number), phone=f"555-01{40 + number}")
+        for number, name in enumerate(DIARY_PATIENTS)
     ]
 
 
@@ -132,6 +147,25 @@ def add_mayas_earlier_visits(session: Session, today: date) -> None:
             session.add(Appointment(patient_id=maya.id, slot=slot, reason=reason))
 
 
+def add_staff_visits(session: Session, today: date) -> None:
+    """Every taken time from today on belongs to someone, so the diary has names in it."""
+    known = {patient.name_key: patient for patient in session.exec(select(Patient))}
+    people = [known.get(patient.name_key) or patient for patient in diary_patients()]
+    session.add_all(people)
+    session.flush()
+    booked = select(Appointment.slot_id).where(Appointment.status == "booked")
+    slots = session.exec(
+        select(Slot)
+        .where(
+            Slot.status == "busy", Slot.minutes <= LONGEST_VISIT, Slot.start >= datetime.combine(today, time()),
+            Slot.id.not_in(booked),
+        )
+        .order_by(Slot.start, Slot.practitioner_id)
+    ).all()
+    for number, slot in enumerate(slots):  # in turn, so nobody is in two places at once
+        session.add(Appointment(patient_id=people[number % len(people)].id, slot_id=slot.id))
+
+
 def allow_more_doctors(engine: Engine) -> None:
     """Databases made by version 1 allow one doctor per specialty. SQLite can't drop that rule, so copy the table."""
     with engine.begin() as connection:
@@ -144,18 +178,27 @@ def allow_more_doctors(engine: Engine) -> None:
         connection.execute(text("ALTER TABLE practitioner_new RENAME TO practitioner"))
 
 
-def add_visit_reasons(engine: Engine) -> None:
-    """Databases made before My visits have no reason for each visit."""
+def add_visit_columns(engine: Engine) -> None:
+    """Older databases don't have the reason for each visit, or who booked it."""
     with engine.begin() as connection:
         columns = [column.name for column in connection.execute(text("PRAGMA table_info(appointment)"))]
         if columns and "reason" not in columns:
             connection.execute(text("ALTER TABLE appointment ADD COLUMN reason VARCHAR"))
+        if columns and "booked_by" not in columns:
+            # Until now only Asha could book, apart from the visits Maya started with.
+            connection.execute(text("ALTER TABLE appointment ADD COLUMN booked_by VARCHAR NOT NULL DEFAULT 'asha'"))
+            connection.execute(text("ALTER TABLE appointment ADD COLUMN call_id VARCHAR"))
+            connection.execute(text(
+                "UPDATE appointment SET booked_by = 'staff' WHERE patient_id = (SELECT id FROM patient WHERE name_key = :maya)"
+                " AND (reason = 'Check-up' OR id = (SELECT min(id) FROM appointment))"
+                " OR slot_id IN (SELECT id FROM slot WHERE start < '2026-10-13')"
+            ), {"maya": name_key("Maya Fernandes")})
 
 
 def seed(engine: Engine, today: date) -> None:
     """Create the tables and add whatever is missing. Existing patients, times and visits are never changed."""
     allow_more_doctors(engine)
-    add_visit_reasons(engine)
+    add_visit_columns(engine)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         if session.exec(select(Patient)).first() is None:
@@ -174,4 +217,6 @@ def seed(engine: Engine, today: date) -> None:
         session.flush()
         add_mayas_visit(session, today)
         add_mayas_earlier_visits(session, today)
+        session.flush()
+        add_staff_visits(session, today)
         session.commit()

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from langgraph.graph import END, START, StateGraph
 
 from agent.nodes.greeting import greet
+from agent.nodes.handoff import hand_off
 from agent.nodes.identity import ask_identity, check_identity
 from agent.nodes.intent import clarify, next_request, understand
 from agent.nodes.wrap_up import (
@@ -44,26 +45,30 @@ def first_step(state: CallState) -> str:
 
 
 def after_understand(state: CallState) -> str:
-    if state.pending_requests:
-        return "next_request"
-    return END if state.handoff_reason else "clarify"  # US-2.6 adds the handoff
+    if state.handoff_reason:
+        return "hand_off"
+    return "next_request" if state.pending_requests else "clarify"
 
 
 def after_next_request(state: CallState) -> str:
     if state.handoff_reason:
-        return END
+        return "hand_off"
     if state.intent in NEEDS_IDENTITY and state.verified_patient_id is None:
         return "ask_identity"
     return state.intent
 
 
 def after_check_identity(state: CallState) -> str:
+    if state.handoff_reason:
+        return "hand_off"
     return END if state.verified_patient_id is None else state.intent
 
 
 def after_branch(state: CallState) -> str:
     """A branch is finished unless it handed off or asked the patient something."""
-    if state.handoff_reason or state.awaiting:
+    if state.handoff_reason:
+        return "hand_off"
+    if state.awaiting:
         return END
     return "next_request" if state.pending_requests else "ask_anything_else"
 
@@ -72,20 +77,20 @@ def build_graph(branches: dict[str, Callable[[CallState], dict]] = BRANCHES):
     graph = StateGraph(CallState)
     for node in (
         greet, understand, clarify, next_request, ask_identity, check_identity,
-        ask_anything_else, ask_what_else, say_goodbye,
+        ask_anything_else, ask_what_else, say_goodbye, hand_off,
     ):
         graph.add_node(node.__name__, node)
     for intent, branch in branches.items():
         graph.add_node(intent, branch)
-        graph.add_conditional_edges(intent, after_branch, ["next_request", "ask_anything_else", END])
+        graph.add_conditional_edges(intent, after_branch, ["next_request", "ask_anything_else", "hand_off", END])
 
     graph.add_conditional_edges(
         START, first_step, ["greet", "check_identity", "say_goodbye", "ask_what_else", "understand"]
     )
-    graph.add_conditional_edges("understand", after_understand, ["next_request", "clarify", END])
-    graph.add_conditional_edges("next_request", after_next_request, ["ask_identity", *branches, END])
-    graph.add_conditional_edges("check_identity", after_check_identity, [*branches, END])
-    for node in ("greet", "clarify", "ask_identity", "ask_anything_else", "ask_what_else", "say_goodbye"):
+    graph.add_conditional_edges("understand", after_understand, ["next_request", "clarify", "hand_off"])
+    graph.add_conditional_edges("next_request", after_next_request, ["ask_identity", *branches, "hand_off"])
+    graph.add_conditional_edges("check_identity", after_check_identity, [*branches, "hand_off", END])
+    for node in ("greet", "clarify", "ask_identity", "ask_anything_else", "ask_what_else", "say_goodbye", "hand_off"):
         graph.add_edge(node, END)
     return graph.compile()
 

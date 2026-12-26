@@ -5,7 +5,7 @@ from agent import tools
 from agent.graph import build_graph, start_call, take_turn
 from agent.nodes import intent
 from agent.nodes.wrap_up import say_goodbye
-from agent.prompts import ANYTHING_ELSE, CLARIFY_NEED, GOODBYE, WHAT_ELSE
+from agent.prompts import ANYTHING_ELSE, CLARIFY_NEED, GOODBYE, HANDOFF, WHAT_ELSE
 from agent.state import CallState, Message
 
 MAYA = "Maya Fernandes, 14 March 1988"
@@ -138,7 +138,7 @@ def test_goodbye_is_impossible_without_asking_first():
 
 def test_a_branch_can_hand_off_or_ask_the_patient_something():
     hands_off = build_graph({"new_appointment": branch("x"), "change_cancel": branch("x"), "faq": branch("Staff.", handoff_reason="low_faq_confidence")})
-    assert last_lines(talk("Where do I park?", graph=hands_off)) == ["Staff."]
+    assert last_lines(talk("Where do I park?", graph=hands_off)) == ["Staff.", HANDOFF]
     asks = build_graph({"new_appointment": branch("x"), "change_cancel": branch("x"), "faq": branch("Which one?", awaiting="identity")})
     assert last_lines(talk("Where do I park?", graph=asks)) == ["Which one?"]
 

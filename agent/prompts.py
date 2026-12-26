@@ -12,6 +12,7 @@ ANYTHING_ELSE = "Anything else I can help with?"
 WHAT_ELSE = "What else do you need?"
 GOODBYE = "Thanks for calling. Take care."
 NOT_BUILT_YET = "Sorry, I can't do that yet."
+HANDOFF = "Connecting you to staff."
 
 # Instructions for the model, never shown to the patient.
 FIND_REQUESTS = """\

@@ -1,35 +1,12 @@
 from datetime import date
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, create_engine, select
+from sqlmodel import Session, select
 
-from mock_epic.db import get_session
-from mock_epic.main import app
 from mock_epic.models import Patient
 from mock_epic.seed import fake_patients, seed
 
 MAYA = {"name": "Maya Fernandes", "birthdate": "1988-03-14"}
-
-
-@pytest.fixture
-def engine():
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    seed(engine)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def client(engine):
-    def session():
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_session] = session
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def test_match_returns_one_patient(client):
@@ -75,6 +52,6 @@ def test_seed_is_repeatable_and_runs_once(engine):
     first, second = fake_patients(), fake_patients()
     assert [p.model_dump() for p in first] == [p.model_dump() for p in second]
     assert all(date(1940, 1, 1) <= p.birthdate <= date(2005, 12, 31) for p in first)
-    seed(engine)
+    seed(engine, date(2027, 1, 4))
     with Session(engine) as session:
         assert len(session.exec(select(Patient)).all()) == 20

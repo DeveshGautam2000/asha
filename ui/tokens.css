@@ -1,0 +1,47 @@
+/* Asha design tokens. Use these variables everywhere; do not add new colours. */
+:root {
+  --teal: #143f50;        /* headings, borders, staff menu, booked by Asha */
+  --teal-dark: #0b2a38;   /* hover on teal */
+  --ink: #12303d;         /* body text */
+  --muted: #4a636e;       /* secondary text */
+  --marigold: #ffbe1a;    /* the next thing to do, open times */
+  --marigold-dark: #f2ab00; /* hover on marigold */
+  --marigold-soft: #fff4d6; /* Asha's side of the page */
+  --mist: #e6eff2;        /* quiet areas, booked by staff */
+  --line: #c6d6dc;        /* thin rules, quiet borders */
+  --green: #1d7048;       /* done */
+  --red: #a81e14;         /* urgent or failed only */
+  --red-soft: #fdeeec;
+  --white: #ffffff;
+  --font: 'Anek Latin', 'Noto Sans', sans-serif; /* weights 400, 500, 600, 700 */
+  --radius: 12px;
+}
+
+body { margin: 0; font: 400 18px/1.45 var(--font); color: var(--ink); background: var(--white); }
+
+/* Focus: marigold band with a thin teal edge */
+:where(a, button, input, textarea, summary):focus { outline: none; }
+a:focus-visible, button:focus-visible, input:focus-visible,
+textarea:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px var(--marigold);
+  border-radius: var(--radius);
+}
+input[type="checkbox"]:focus-visible { border-radius: 4px; }
+input[type="checkbox"] { accent-color: var(--teal); }
+input, textarea { caret-color: var(--teal); }
+::selection { background: var(--marigold); color: var(--ink); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 54px; box-sizing: border-box; padding: 4px 22px 0;
+  border: 2px solid; border-radius: var(--radius);
+  font: 600 19px/1.2 var(--font); text-decoration: none; cursor: pointer;
+}
+.btn-primary { background: var(--marigold); border-color: var(--marigold); color: var(--ink); }
+.btn-primary:hover { background: var(--marigold-dark); border-color: var(--marigold-dark); }
+.btn-secondary { background: var(--white); border-color: var(--teal); color: var(--teal); }
+.btn-secondary:hover { background: var(--mist); }
+.btn-urgent { background: var(--red); border-color: var(--red); color: var(--white); }

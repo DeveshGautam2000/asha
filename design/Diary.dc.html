@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Clinic diary</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#143f50}a:hover{color:#4a636e}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;text-align:left}
+:where(a,button,input,textarea,summary):focus{outline:none}a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #143f50!important;outline-offset:4px!important;box-shadow:0 0 0 4px #ffbe1a!important;border-radius:12px;position:relative;z-index:3}input,textarea{caret-color:#143f50}input[type=checkbox]:focus-visible{border-radius:4px}::selection{background:#ffbe1a;color:#12303d}a,button,label,summary{-webkit-tap-highlight-color:rgba(255,190,26,.35)}input:-webkit-autofill{-webkit-text-fill-color:#12303d;transition:background-color 99999s}
+.nav a{color:#ffffff}.nav a:hover{color:#ffbe1a}
+.solid{background:#ffbe1a;border-color:#ffbe1a!important;color:#12303d}.solid:hover{background:#f2ab00;color:#12303d}
+.line:hover{background:#143f50!important;color:#ffffff!important}
+h1,h2,h3,p{margin:0}
+
+@media(max-width:900px){.two{flex-direction:column}.two>*{width:auto!important;padding:24px 16px!important}.wide{min-width:760px}.nav{padding:10px 16px!important}.who{display:none!important}.pad{padding:20px 16px!important}.day{padding:2px 9px 0!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; font-family: 'Anek Latin', 'Noto Sans', sans-serif; font-size: 18px; line-height: 1.42; color: #12303d; background: #ffffff">
+<nav class="nav" aria-label="Clinic" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 10px 32px; background: #143f50; color: #ffffff"><span style="margin-right: 14px"><span style="display: inline-flex; align-items: center; gap: 9px; min-height: 48px; color: #ffffff; text-decoration: none"><svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><path d="M10.5 58V28.5a21.5 21.5 0 0 1 43 0V58" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"></path><path d="M10.5 43H53.5" stroke="#ffffff" stroke-width="7" fill="none"></path><path d="M19.5 36.5a12.5 12.5 0 0 1 25 0Z" fill="#ffbe1a"></path></svg><span style="font-size: 30px; line-height: 1; padding-top: 4px; font-weight: 700; letter-spacing: -0.02em">Asha</span></span></span><a href="Desk.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; border-bottom: 4px solid transparent">Front desk</a><a href="Diary.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 700; border-bottom: 4px solid #ffbe1a">Diary</a><a href="Calls.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; border-bottom: 4px solid transparent">Calls</a><a href="Answers.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; border-bottom: 4px solid transparent">Answers</a><a href="Tests.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; border-bottom: 4px solid transparent">Tests</a><span class="who" style="margin-left: auto">Nadia Rahman, front desk</span><a href="SignIn.dc.html" style="display: inline-flex; align-items: center; min-height: 44px">Sign out</a></nav>
+<main class="pad" style="flex: 1 1 auto; display: flex; flex-direction: column; padding: 26px 32px 28px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 40px">
+<div style="margin-right: auto"><h1 style="font-size: 44px; line-height: 1.04; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance">{{ title }}</h1><div role="group" aria-label="Show" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px"><sc-for list="{{ kinds }}" as="k" hint-placeholder-count="4"><button onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="display: inline-flex; align-items: center; gap: 9px; min-height: 46px; padding: 3px 16px 0; border: 2px solid {{ k.line }}; border-radius: 12px; background: #ffffff; font-weight: {{ k.w }}"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 4px; margin-top: -3px; background: {{ k.dot }}"></span>{{ k.label }}</button></sc-for></div></div>
+<div role="group" aria-label="Day" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="5"><button class="day" onClick="{{ d.pick }}" aria-pressed="{{ d.on }}" style="min-height: 48px; padding: 2px 16px 0; white-space: nowrap; border-radius: 12px; border: 2px solid {{ d.line }}; background: {{ d.bg }}; color: {{ d.fg }}; font-weight: 600">{{ d.label }}</button></sc-for>
+</div>
+</div>
+<div style="flex: 1 1 auto; margin-top: 18px; overflow-x: auto; display: flex">
+<div class="wide" style="flex: 1 1 auto; min-height: 600px; display: grid; grid-template-columns: 62px repeat(4, minmax(0, 1fr)); grid-template-rows: 54px repeat(18, minmax(0, 1fr))">
+<sc-for list="{{ docs }}" as="d" hint-placeholder-count="4"><div style="grid-column: {{ d.col }}; grid-row: 1; padding-left: 9px; line-height: 1.2"><b style="font-weight: 700; font-size: 19px">{{ d.name }}</b><br>{{ d.spec }}</div></sc-for>
+<sc-for list="{{ hours }}" as="h" hint-placeholder-count="9"><div style="grid-column: 1 / 6; grid-row: {{ h.row }}; border-top: {{ h.rule }}; font-size: 15px; line-height: 1; padding-top: 6px">{{ h.label }}</div></sc-for>
+<div style="grid-column: 2 / 6; grid-row: 10 / 12; margin-top: 1px; background: #ffffff; display: grid; place-items: center; font-size: 15px; color: #4a636e">Closed for lunch</div>
+<sc-for list="{{ blocks }}" as="b" hint-placeholder-count="20">
+<button onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="grid-column: {{ b.col }}; grid-row: {{ b.row }}; margin: 2px 3px 1px 3px; padding: 5px 10px; border-radius: 8px; opacity: {{ b.dim }}; min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; border: 0; box-shadow: {{ b.ring }}; position: relative; z-index: {{ b.z }}; background: {{ b.bg }}; color: {{ b.fg }}; line-height: 1.2"><b style="font-weight: 600; white-space: nowrap">{{ b.name }}</b><span style="font-size: 15px">{{ b.time }}</span></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 16px; padding-top: 14px; border-top: 3px solid #143f50; min-height: 50px">
+<span style="font-size: 21px; font-weight: 600; margin-right: auto">{{ pickText }}</span>
+<sc-if value="{{ byAsha }}" hint-placeholder-val="{{ true }}"><a class="line" href="Calls.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; box-sizing: border-box; padding: 3px 20px 0; border-radius: 12px; border: 2px solid #143f50; font-weight: 600; text-decoration: none">Review the call</a></sc-if>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":920}}'>
+const DOCS = [['Dr. Lena Ortiz', 'Primary care'], ['Dr. Priya Raman', 'Primary care'], ['Dr. Samuel Hale', 'Orthopedics'], ['Dr. Owen Castell', 'Orthopedics']];
+const DAYS = ['Mon 4', 'Tue 5', 'Wed 6', 'Thu 7', 'Fri 8'];
+const FULL = ['Monday 4', 'Tuesday 5', 'Wednesday 6', 'Thursday 7', 'Friday 8'];
+const A = 'asha', S = 'staff', O = 'open';
+const BOOK = [
+  [[8, 1, 'Ivo Marsh', S], [9, 1, 'Leila Haddad', A], [10, 1, 'Maya Fernandes', A], [11, 1, 'Paul Whitcombe', S], [13, 1.5, 'Grace Adeyemi', S], [14.5, 1, 'Open', O], [15.5, 1.5, 'Hugo Brandt', A]],
+  [[8, 1.5, 'Nora Quist', A], [9.5, 1, 'Open', O], [10.5, 1.5, 'Sami Koivu', S], [13, 1, 'Dana Reyes', A], [14, 1, 'Eli Novak', A], [15, 1, 'Open', O], [16, 1, 'Farah Aziz', S]],
+  [[8, 1.5, 'Ben Ashworth', S], [9.5, 2.5, 'Surgery block', S], [13, 1, 'Keiko Mori', A], [14, 1.5, 'Luis Ferrer', S], [15.5, 1.5, 'Anya Petrov', A]],
+  [[8, 1, 'Open', O], [9, 1.5, 'Marcus Bell', A], [10.5, 1.5, 'Tilly Osei', S], [13, 2, 'Surgery block', S], [15, 1, 'Joan Vickers', A], [16, 1, 'Open', O]]
+];
+const clock = (t) => ((Math.floor(t) + 11) % 12 + 1) + ':' + (t % 1 ? '30' : '00');
+class Component extends DCLogic {
+  state = { day: 1, sel: '0-2', show: '' };
+  renderVals() {
+    const { day, sel, show } = this.state;
+    const cols = DOCS.map((_, c) => BOOK[(c + day - 1 + 4) % 4]);
+    const flat = cols.flat(), n = (k) => flat.filter((b) => b[3] === k && b[2] !== 'Surgery block').length;
+    const [sc, si] = sel.split('-').map(Number), cur = (cols[sc] || [])[si];
+    const kind = cur && cur[3];
+    return {
+      title: FULL[day] + ' January', kinds: [['', 'Everything', '#d5e1e6'], [O, n(O) + ' open times', '#ffbe1a'], [A, n(A) + ' booked by Asha', '#143f50'], [S, n(S) + ' booked by staff', '#b9cdd5']].map(([k, label, dot]) => ({ label, dot, on: show === k, w: show === k ? 700 : 500, line: show === k ? '#143f50' : '#c6d6dc', pick: () => this.setState({ show: k }) })),
+      days: DAYS.map((label, i) => ({ label, on: i === day, line: i === day ? '#143f50' : '#c6d6dc', bg: i === day ? '#143f50' : '#ffffff', fg: i === day ? '#ffffff' : '#143f50', pick: () => this.setState({ day: i, sel: '0-0' }) })),
+      docs: DOCS.map(([name, spec], i) => ({ name, spec, col: i + 2 })),
+      hours: Array.from({ length: 9 }, (_, i) => ({ row: i * 2 + 2, label: clock(i + 8), rule: i ? '1px solid #c6d6dc' : '3px solid #143f50' })),
+      blocks: cols.flatMap((list, c) => list.map(([t, len, name, k], i) => {
+        const id = c + '-' + i, on = id === sel;
+        return { col: c + 2, row: ((t - 8) * 2 + 2) + ' / span ' + len * 2, name, time: clock(t), on, dim: show && show !== k ? 0.22 : 1, bg: k === A ? '#143f50' : k === O ? '#ffbe1a' : '#e6eff2', fg: k === A ? '#ffffff' : '#143f50', z: on ? 2 : 1, ring: on ? '0 0 0 4px #ffbe1a, 0 0 0 6px #143f50' : 'none', pick: () => this.setState({ sel: id }) };
+      })),
+      byAsha: kind === A,
+      pickText: !cur ? '' : kind === O ? clock(cur[0]) + ' with ' + DOCS[sc][0] + ' is open. Asha can offer it.' : cur[2] + ', ' + clock(cur[0]) + ' with ' + DOCS[sc][0] + (kind === A ? '. Booked by Asha.' : '. Booked by staff.')
+    };
+  }
+}
+</script>
+</body>
+</html>

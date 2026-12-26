@@ -18,10 +18,10 @@ def test_both_servers_report_healthy():
 
 
 def test_chat_page_and_its_files_are_served():
-    page = agent.get("/")
+    page = agent.get("/talk")
     assert page.status_code == 200
     assert "<title>Asha</title>" in page.text
-    for path in ("style.css", "chat.js", "icons/icon.svg", "icons/favicon-32.png", "icons/apple-touch-icon.png"):
+    for path in ("talk.css", "talk.js", "icons/icon.svg", "icons/favicon-32.png", "icons/apple-touch-icon.png"):
         assert agent.get(f"/{path}").status_code == 200, path
 
 

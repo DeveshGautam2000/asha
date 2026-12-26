@@ -22,7 +22,7 @@ const FIRST_HOUR = 8, LAST_HOUR = 17;
 const TIMEOUT_MS = 60000;
 const SLOW_MS = 4000; // then say that Asha is still working
 const PLACEHOLDER = "Or type your reply";
-const phone = matchMedia("(max-width: 900px)"); // the same width as in style.css
+const phone = matchMedia("(max-width: 900px)"); // the same width as in talk.css
 
 let callId;
 let request = null; // the one in progress, if any
@@ -305,7 +305,7 @@ function drawSteps() {
   // Moving a visit picks and confirms a time inside "Change".
   const name = path === "change_cancel" && ["choose_time", "confirm"].includes(step) ? "Change" : STEP_NAMES[step];
   const current = step === "ended" ? steps.length : steps.indexOf(name);
-  // Phones have no room for every name, so style.css shows this instead.
+  // Phones have no room for every name, so talk.css shows this instead.
   $("steps").dataset.now = current < steps.length ? `Step ${current + 1} of ${steps.length}: ${steps[current]}` : "Finished";
   $("steps").replaceChildren(...steps.map((label, index) => {
     const item = make("li", index < current ? "done" : index === current ? "current" : "", label);

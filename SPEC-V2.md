@@ -1,0 +1,234 @@
+# Asha: full app spec (version 2)
+
+Asha is a practice clinic app. Patients book visits by talking to an automated assistant. Staff see who needs a person, what was booked, and how well Asha is doing.
+
+Version 1 (the single-page conversation with the diary) is already built from `SPEC.md`. This spec turns it into a full app. **Extend the existing code. Do not start again.**
+
+**Fake data only.** Never use real patients, real clinics, or anything copied from an employer's system.
+
+## 1. What to read first
+
+| File | What it is for |
+|---|---|
+| `design/screens/*.png` | How every screen should look, on desktop and phone. Match these. |
+| `design/*.dc.html` | The design source: exact copy, spacing, colours and states. They do not open in a browser. Read them as reference. Their logic is a scripted demo, so do not copy it. |
+| `ui/tokens.css` | Colours, type, focus ring and buttons. Use these variables everywhere. |
+| `ui/logo/`, `ui/icons/` | The finished logo and icons. Do not redraw them. These replace the version 1 icons. |
+| `SPEC.md` | Version 1. Its rules on safety, tools, retries, logging and evals still apply. Where the two disagree, this file wins. |
+
+## 2. Screens
+
+| Screen | URL | Design file | Phase |
+|---|---|---|---|
+| Home | `/` | `Home` | A |
+| Talk to Asha | `/talk` | `Talk` | A |
+| My visits | `/visits` | `Visits` | A |
+| Staff sign in | `/staff/sign-in` | `SignIn` | A |
+| Front desk | `/staff` | `Desk` | A |
+| Diary | `/staff/diary` | `Diary` | A |
+| Calls | `/staff/calls` | `Calls` | B |
+| Answers | `/staff/answers` | `Answers` | B |
+| Tests | `/staff/tests` | `Tests` | B |
+
+Keep the version 1 approach: plain HTML, CSS and JavaScript served by FastAPI, with no build step. Share one header, one staff menu and one stylesheet across pages. If the existing code uses something else, keep what is there and say so.
+
+## 3. Design rules
+
+- Marigold marks the next thing to do and open times. Each screen has one main action.
+- Red is only for urgent or failed. Green is only for done. Never rely on colour alone: always add words.
+- Text is at least 16 px; body is 18 px. Buttons and fields are at least 44 px high.
+- Write like the design: short, plain sentences, sentence case, no jargon.
+- Every page works at 390 px wide with no sideways scrolling of the page itself. Wide tables and the diary scroll inside their own box.
+- Everything works by keyboard, with the focus ring from `tokens.css`. New messages from Asha are announced to screen readers.
+- Browser tab icon: `ui/icons/icon.svg`, with `favicon-32.png` as fallback and `apple-touch-icon.png` for phones.
+
+## 4. Data
+
+Add these to the existing SQLite database. Keep the existing patient, slot and appointment tables.
+
+| Table | Fields |
+|---|---|
+| `calls` | id, patient_id (nullable), started_at, ended_at, path, outcome (`booked`, `moved`, `cancelled`, `answered`, `handed_off`, `emergency`, `abandoned`), current_step, rating (`good`, `bad`, null) |
+| `call_turns` | id, call_id, speaker (`patient`, `asha`), text, think_ms, tool_ms, created_at |
+| `handoffs` | id, call_id, reason (`emergency`, `other_specialty`, `not_verified`, `asked_for_person`, `unclear`, `system_down`), summary, wanted, status (`waiting`, `taken`, `sorted`), taken_by, created_at, taken_at |
+| `answers` | id, question, answer, updated_at |
+| `unanswered` | id, question, times_asked, last_asked_at |
+| `reminders` | patient_id, day_before, two_hours_before, email_details |
+| `staff` | id, name, email, password_hash, role |
+| `test_runs` | id, started_at, finished_at, passed, total |
+| `test_results` | id, run_id, scenario, passed, expected, actual |
+
+- Add `booked_by` (`asha`, `staff`) and `call_id` (nullable) to appointments.
+- Names, dates of birth and phone numbers are masked in log files. Staff screens may show them after sign in.
+- In `call_turns`, replace the turn where a patient gives their identity with "Name and date of birth given".
+
+## 5. API
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/talk` | One turn. Body: `call_id` (null to start), `text` or `choice`. |
+| `POST /api/talk/back` | Return to the previous step. |
+| `GET /api/visits` | The verified patient's next and earlier visits. |
+| `POST /api/visits/{id}/cancel`, `POST /api/visits/{id}/restore` | Cancel, and undo. Restore fails with 409 if someone has taken the time. |
+| `PUT /api/reminders` | Save the three reminder choices. |
+| `POST /api/staff/sign-in`, `POST /api/staff/sign-out` | Staff session. |
+| `GET /api/staff/handoffs`, `POST /api/staff/handoffs/{id}/take`, `POST .../{id}/release` | Front desk list, take, undo. |
+| `GET /api/staff/live` | Calls in progress with their current step. |
+| `GET /api/staff/diary?date=` | All doctors for one day. |
+| `GET /api/staff/calls`, `GET /api/staff/calls/{id}`, `PUT .../{id}/rating` | Call list, one call, rating. |
+| `GET /api/staff/answers`, `PUT /api/staff/answers` | Known and missing answers, save. |
+| `POST /api/staff/tests/run`, `GET /api/staff/tests` | Run the evals, read results. |
+
+`POST /api/talk` returns:
+
+```json
+{
+  "call_id": "c_123",
+  "step": "time",
+  "step_number": 3,
+  "line": "Which time suits you?",
+  "help": "Dr. Lena Ortiz has these times open. Each visit is one hour.",
+  "choices": [],
+  "days": [
+    { "label": "Tuesday 5 January", "slots": [{ "id": "s1", "label": "10:00 AM" }] }
+  ],
+  "has_later": true,
+  "visit": { "who": "Maya Fernandes", "clinic": "Primary care", "doctor": "Dr. Lena Ortiz", "when": null },
+  "can_go_back": true,
+  "ended": false
+}
+```
+
+`step` is one of `need`, `id`, `clinic`, `time`, `confirm`, `done`, `manage`, `cancel`, `gone`, `ask`, `answer`, `staff`, `sos`. `step_number` is 1 to 4 for `id`, `clinic`, `time` and `confirm`, otherwise null.
+
+All `/api/staff/*` paths except sign in return 401 without a staff session.
+
+## 6. Phase A stories
+
+**A-1 Shared shell**
+As a user, I want every page to look and behave like one app.
+- AC1: `tokens.css`, the logo, the patient header and the staff menu are shared by every page.
+- AC2: The staff menu marks the current page and has Sign out.
+- AC3: Unknown URLs show a plain page with a link home.
+
+**A-2 Home**
+As a patient, I want to start quickly.
+- AC1: Matches the design, including hours, phone number and the emergency line.
+- AC2: "Book a visit", "Change or cancel a visit", "Ask a question" and "Talk to a person" each open `/talk` already on that step.
+
+**A-3 Booking in four steps**
+As a patient, I want short, clear steps so that I always know where I am.
+- AC1: The steps are who, clinic, time, check and book, shown as "Step 3 of 4: pick a time" with a bar.
+- AC2: Name and date of birth are two labelled fields. An unusable entry shows a plain message; a second failure hands off to staff.
+- AC3: Only open times are shown, grouped by day. "See later times" shows the following days. Never show taken times to patients.
+- AC4: Nothing is booked until the patient says yes on the last step.
+- AC5: Back returns to the previous step without losing earlier answers.
+- AC6: Typing in their own words works on every step that has the message box, and buttons and typing reach the same result.
+- AC7: If the chosen time was just taken, say so and show the times again.
+
+**A-4 Your visit so far**
+As a patient, I want to check what Asha has understood.
+- AC1: The panel shows who, clinic, doctor, and day and time. Empty ones say "Not chosen yet".
+- AC2: Change goes straight to that step. Changing the clinic clears the chosen time.
+- AC3: "What we've said" opens the conversation so far.
+
+**A-5 Help at any time**
+- AC1: "Talk to a person" is always visible and hands off from any step.
+- AC2: "Larger text" makes the page 20% larger and is remembered in that browser.
+- AC3: The emergency check from version 1 runs on every typed message before the model. It stops the booking, shows the red message, creates an `emergency` handoff, and offers "This isn't an emergency, go back".
+
+**A-6 Change or cancel**
+- AC1: Asha finds the next visit and offers move, cancel or keep.
+- AC2: Moving frees the old time and takes the new one in a single transaction.
+- AC3: Cancelling asks for a yes first.
+
+**A-7 My visits**
+- AC1: A patient who has not been verified in this browser session is asked for name and date of birth first.
+- AC2: Shows the next visit, what to bring, reminders and earlier visits. With no next visit, it offers to book one.
+- AC3: Cancel asks to confirm, then offers Undo.
+- AC4: Reminder choices are saved. **Do not send any texts or emails.**
+
+**A-8 Demo staff sign in**
+- AC1: The seed creates one demo staff account. Its password comes from `.env`, and `.env.example` shows a placeholder.
+- AC2: Passwords are hashed. The session is an HttpOnly, SameSite=Lax cookie that ends after 8 hours.
+- AC3: A wrong email or password shows the same message for both. After 5 failures, wait 1 minute.
+- AC4: Show and Hide work on the password field.
+- AC5: The README says this is demo security, not enough for a real clinic.
+
+**A-9 Front desk**
+As front desk staff, I want to see who needs me first.
+- AC1: Emergencies come first, in red, then the longest wait.
+- AC2: Choosing a person shows the summary, what Asha knows and the last things said.
+- AC3: Taking someone marks them as yours and lowers the count. Undo puts them back.
+- AC4: If a colleague has already taken them, say who.
+- AC5: Live calls show the current step. The page refreshes every 5 seconds without moving the selection or focus.
+
+**A-10 Diary**
+- AC1: Shows four doctors for one day, with day buttons for the week.
+- AC2: Filters: everything, open times, booked by Asha, booked by staff, each with its count. The others fade; they do not disappear.
+- AC3: Choosing a visit shows who booked it. "Review the call" appears for visits booked by Asha. Until Phase B, leave that button out.
+
+## 7. Phase B stories
+
+**B-1 Calls**
+- AC1: Lists today's calls with result and length, and a filter for calls sent to staff.
+- AC2: One call shows each turn, with a bar for thinking time and time waiting for the clinic system, using real timings.
+- AC3: "No, add it to the tests" saves the rating and drafts a scenario in `evals/drafts/`. It is not run until someone reviews it.
+
+**B-2 Answers**
+- AC1: Questions Asha could not answer are grouped, with how often each was asked in the last 7 days.
+- AC2: Saving an answer (30 words at most) updates the knowledge search straight away.
+- AC3: Known answers can be edited.
+
+**B-3 Tests**
+- AC1: Shows the latest result, and each scenario's last 8 runs. Passes and failures differ by symbol as well as colour.
+- AC2: The newest failure shows what the caller said, what Asha should have done and what Asha did.
+- AC3: "Run them again" runs the evals in the background with progress. Only one run at a time.
+- AC4: Tests use a separate test database.
+
+**B-4 Two requests in one sentence**
+- AC1: "Book me a check-up, and where do I park?" books the visit, then answers the parking question.
+
+## 8. Tests
+
+- Each story has tests. Run the full suite, including the version 1 evals, before calling it done.
+- Browser tests (Playwright) cover: book, move, cancel and undo, failed identity, asking for a person, emergency, staff taking and releasing a handoff, and staff pages refusing visitors who are not signed in.
+- Take screenshots at 1360 px and 390 px wide and compare them with `design/screens/`.
+
+## 9. Order
+
+1. Look at the existing code, and list what can be reused and what must change.
+2. A-1, A-2
+3. A-3, A-4, A-5, A-6
+4. A-7
+5. A-8, A-9, A-10
+6. Phase B, in order
+
+Commit after each story.
+
+## 10. Kickoff prompt
+
+Paste this into Claude Code from the project folder:
+
+> Read SPEC-V2.md, then look at the pictures in design/screens and the tokens in ui/tokens.css.
+> Version 1 of this app is already in this folder. Do not start again and do not delete working code.
+> First, look through the existing code and tell me what you will reuse, what has to change, and
+> anything in the spec that conflicts with it. Do not write code yet.
+> After I approve, build one story at a time in the order in section 9. For each one, show me a
+> short plan, build it, run the tests, compare your screenshots with design/screens, and wait for
+> my go-ahead before the next story. Use fake data only.
+
+## 11. Agreed changes
+
+Where this section and the rest of the spec disagree, this section wins.
+
+- **Emergencies:** "This isn't an emergency, go back" lets the patient carry on. The front desk still gets the alert.
+- **Orthopedics:** step 2 also asks where the problem is. It catches emergencies, and gives visits a reason to show.
+- **Handoff reasons:** as well as those in section 4, `medical_question`, `no_suitable_time` and `no_answer`.
+- **Two doctors per clinic:** offer one doctor's times at a time, as drawn.
+- **Data:** Asha's own tables (calls, handoffs, answers, reminders, staff, tests) go in a separate database file.
+  Patients, slots and appointments stay in mock Epic, which Asha only reaches through its API.
+- **Conversations** are saved there for staff, with identity answers replaced. Log files still never hold what was typed.
+- **Tests page:** "Run them again" uses the prepared AI replies. Using the real model is a separate choice.
+- **B-4** already works in version 1. Keep it working.
+- **Playwright** needs a large browser download, so ask before adding it.

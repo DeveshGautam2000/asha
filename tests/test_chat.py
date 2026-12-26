@@ -258,7 +258,7 @@ def test_starting_over_and_separate_calls_share_nothing(caller):
     ["Talk to a person"],
 ])
 def test_every_path_and_step_is_on_the_progress_line(caller, turns):
-    script = (UI_DIR / "chat.js").read_text(encoding="utf-8")
+    script = (UI_DIR / "talk.js").read_text(encoding="utf-8")
     for text in turns:
         caller.say(text)
         assert f"  {caller.state['path']}: [" in script

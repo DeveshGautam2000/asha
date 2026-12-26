@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Talk to Asha</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#143f50}a:hover{color:#0b2a38;text-decoration-thickness:3px}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default}
+h1,h2,h3,p,dl,dd,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+:where(a,button,input,textarea,summary):focus{outline:none}a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #143f50!important;outline-offset:4px!important;box-shadow:0 0 0 4px #ffbe1a!important;border-radius:12px;position:relative;z-index:3}input,textarea{caret-color:#143f50}input[type=checkbox]:focus-visible{border-radius:4px}::selection{background:#ffbe1a;color:#12303d}a,button,label,summary{-webkit-tap-highlight-color:rgba(255,190,26,.35)}input:-webkit-autofill{-webkit-text-fill-color:#12303d;transition:background-color 99999s}
+.pri:hover{background:#f2ab00!important;border-color:#f2ab00!important}.sec:hover,.ch:hover{background:#e6eff2!important}.dark:hover{background:#0b2a38!important;color:#ffffff}
+.nav a{color:#ffffff}.nav a:hover{color:#ffbe1a}
+
+@media(max-width:900px){.two{flex-direction:column}.two>*{width:auto!important;flex:none!important;padding:24px 18px!important}.wide{min-width:760px}.nav{padding:8px 18px!important}.who{display:none!important}.pad{padding-left:18px!important;padding-right:18px!important}.big{font-size:34px!important}.day{grid-template-columns:minmax(0,1fr)!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; font-family: 'Anek Latin', 'Noto Sans', sans-serif; font-size: 18px; line-height: 1.45; color: #12303d; background: #ffffff">
+<header class="pad" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; padding: 14px 48px; border-bottom: 1px solid #c6d6dc; background: #ffffff"><div style="margin-right: auto"><a href="Home.dc.html" aria-label="Asha home" style="display: inline-flex; align-items: center; gap: 11px; min-height: 48px; color: #143f50; text-decoration: none"><svg viewBox="0 0 64 64" width="38" height="38" aria-hidden="true"><path d="M10.5 58V28.5a21.5 21.5 0 0 1 43 0V58" fill="none" stroke="#143f50" stroke-width="11" stroke-linecap="round"></path><path d="M10.5 43H53.5" stroke="#143f50" stroke-width="7" fill="none"></path><path d="M19.5 36.5a12.5 12.5 0 0 1 25 0Z" fill="#ffbe1a"></path></svg><span style="font-size: 36px; line-height: 1; padding-top: 5px; font-weight: 700; letter-spacing: -0.02em">Asha</span></a></div><button onClick="{{ size }}" aria-pressed="{{ big }}" style="min-height: 48px; padding: 0; border: 0; background: none; color: #143f50; text-decoration: underline; text-underline-offset: 5px">{{ sizeLabel }}</button><a href="Visits.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; text-underline-offset: 5px">My visits</a><button class="sec" onClick="{{ person }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #ffffff; color: #143f50; min-height: 48px; font-size: 18px; padding: 3px 18px 0">Talk to a person</button></header>
+<div class="two" style="flex: 1 1 auto; display: flex; zoom: {{ zoom }}">
+<main style="flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 26px 48px 30px; display: flex; flex-direction: column">
+<div style="min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px">
+<sc-if value="{{ canBack }}" hint-placeholder-val="{{ true }}"><button class="sec" onClick="{{ back }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #ffffff; color: #143f50; min-height: 46px; padding: 3px 16px 0; font-size: 18px; border-color: #c6d6dc">Back</button></sc-if>
+<sc-if value="{{ hasSteps }}" hint-placeholder-val="{{ true }}"><div style="flex: 1 1 260px; max-width: 460px"><div style="font-weight: 600">{{ stepText }}</div><div aria-hidden="true" style="display: flex; gap: 5px; margin-top: 4px"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="5"><span style="flex: 1 1 0; height: 7px; border-radius: 4px; background: {{ b }}"></span></sc-for></div></div></sc-if>
+</div>
+<div style="padding: 34px 0 26px">
+<div aria-live="polite" style="padding: 0">
+<sc-if value="{{ ok }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 20px; font-weight: 600; color: #1d7048"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" style="flex: none"><circle cx="13" cy="13" r="13" fill="#1d7048"></circle><path d="M7 13.5l4 4 8-9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>{{ okText }}</div></sc-if>
+<h1 class="big" style="font-size: 44px; line-height: 1.08; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; max-width: 760px; color: {{ headInk }}">{{ line }}</h1>
+<sc-if value="{{ hasHelp }}" hint-placeholder-val="{{ true }}"><p style="margin-top: 10px; font-size: 20px; max-width: 620px; color: #4a636e">{{ help }}</p></sc-if>
+</div>
+<div style="margin-top: 26px">
+<sc-if value="{{ isChoice }}" hint-placeholder-val="{{ false }}"><div style="display: grid; gap: 12px; max-width: 640px"><sc-for list="{{ choices }}" as="c" hint-placeholder-count="4"><button class="ch" onClick="{{ c.go }}" style="display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 14px 20px 11px; border: 2px solid #c6d6dc; border-radius: 14px; background: #ffffff; text-align: left"><span style="flex: 1 1 auto"><b style="display: block; font-size: 21px; line-height: 1.25; font-weight: 600">{{ c.t }}</b><span style="color: #4a636e">{{ c.s }}</span></span><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 11h14M12 5l6 6-6 6"></path></svg></button></sc-for></div></sc-if>
+<sc-if value="{{ isId }}" hint-placeholder-val="{{ false }}"><div style="max-width: 520px; display: grid; gap: 18px"><div><label for="nm" style="font-weight: 600">Full name</label><input id="nm" autocomplete="off" value="{{ name }}" onChange="{{ setName }}" style="width: 100%; box-sizing: border-box; height: 60px; margin-top: 6px; padding: 4px 16px 0; border: 2px solid #4a636e; border-radius: 12px; background: #ffffff; font-size: 21px"></div><div><label for="db" style="font-weight: 600">Date of birth</label><div style="color: #4a636e">For example, 14 March 1988</div><input id="db" autocomplete="off" value="{{ dob }}" onChange="{{ setDob }}" style="width: 100%; box-sizing: border-box; height: 60px; margin-top: 6px; padding: 4px 16px 0; border: 2px solid #4a636e; border-radius: 12px; background: #ffffff; font-size: 21px"></div><sc-if value="{{ idError }}" hint-placeholder-val="{{ false }}"><p role="alert" style="font-weight: 600; color: #a81e14">{{ idError }}</p></sc-if><button class="pri" onClick="{{ idNext }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #ffbe1a; background: #ffbe1a; color: #12303d; justify-self: start; padding: 4px 32px 0">Continue</button></div></sc-if>
+<sc-if value="{{ isTime }}" hint-placeholder-val="{{ true }}"><div style="max-width: 680px"><sc-for list="{{ days }}" as="d" hint-placeholder-count="2"><div class="day" style="display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 8px 20px; align-items: center; padding: 15px 0; border-top: 1px solid #c6d6dc"><h2 style="font-size: 21px; line-height: 1.2; font-weight: 600; padding-top: 4px">{{ d.label }}</h2><div style="display: flex; flex-wrap: wrap; gap: 10px"><sc-for list="{{ d.slots }}" as="t" hint-placeholder-count="2"><button class="pri" onClick="{{ t.go }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #ffbe1a; background: #ffbe1a; color: #12303d; min-height: 60px; min-width: 146px; font-size: 23px; font-weight: 700">{{ t.label }}</button></sc-for></div></div></sc-for><div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 18px; border-top: 1px solid #c6d6dc"><button class="sec" onClick="{{ later }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #ffffff; color: #143f50">{{ laterLabel }}</button><button class="sec" onClick="{{ person }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #ffffff; color: #143f50; border-color: #c6d6dc">None of these work</button></div></div></sc-if>
+<sc-if value="{{ isYes }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 12px"><button class="pri" onClick="{{ yes }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #ffbe1a; background: #ffbe1a; color: #12303d; min-height: 62px; padding: 5px 30px 0; font-size: 21px">{{ yesLabel }}</button><button class="sec" onClick="{{ no }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #ffffff; color: #143f50; min-height: 62px; padding: 5px 26px 0; font-size: 21px">{{ noLabel }}</button></div></sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><ul style="max-width: 560px"><li style="padding: 12px 0 9px; border-top: 1px solid #c6d6dc">Bring a photo ID, your insurance card and a list of your medicines.</li><li style="padding: 12px 0 9px; border-top: 1px solid #c6d6dc; border-bottom: 1px solid #c6d6dc">Parking is free in the garage next to the main entrance.</li></ul><div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px"><button class="pri" onClick="{{ more }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #ffbe1a; background: #ffbe1a; color: #12303d">I need something else</button><a class="sec" href="Visits.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #ffffff; color: #143f50">See my visits</a></div></sc-if>
+<sc-if value="{{ isSos }}" hint-placeholder-val="{{ false }}"><button class="sec" onClick="{{ back }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #ffffff; color: #143f50">This isn’t an emergency, go back</button></sc-if>
+</div></div>
+<sc-if value="{{ canType }}" hint-placeholder-val="{{ true }}"><div style="margin-top: auto; max-width: 680px"><label for="msg" style="font-weight: 600">Or tell Asha in your own words</label><div style="display: flex; gap: 10px; margin-top: 6px"><input id="msg" type="text" autocomplete="off" value="{{ draft }}" onChange="{{ type }}" onKeyDown="{{ key }}" placeholder="{{ hint }}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 60px; padding: 4px 16px 0; border: 2px solid #4a636e; border-radius: 12px; background: #ffffff; font-size: 21px; font-size: 19px"><button class="dark" onClick="{{ send }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; box-sizing: border-box; padding: 4px 22px 0; border-radius: 12px; font-size: 19px; font-weight: 600; text-decoration: none; border: 2px solid #143f50; background: #143f50; color: #ffffff; min-height: 60px">Send</button></div></div></sc-if>
+</main>
+<aside aria-label="Your visit" style="width: 390px; flex: none; box-sizing: border-box; background: #fff4d6; padding: 34px 36px; display: flex; flex-direction: column; gap: 28px">
+<div><h2 style="font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em">Your visit so far</h2>
+<dl style="margin-top: 10px"><sc-for list="{{ rows }}" as="r" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 11px 0 8px; border-top: 1px solid #e3cf95"><dt style="grid-column: 1; font-size: 16px; line-height: 1.2; color: #5b5233">{{ r.k }}</dt><dd style="grid-column: 1; font-size: 20px; line-height: 1.3; font-weight: {{ r.w }}">{{ r.v }}</dd><sc-if value="{{ r.edit }}" hint-placeholder-val="{{ true }}"><button onClick="{{ r.edit }}" aria-label="{{ r.aria }}" style="grid-column: 2; grid-row: 1 / 3; min-width: 48px; min-height: 48px; border: 0; padding: 0; background: none; color: #143f50; text-decoration: underline; text-underline-offset: 5px">Change</button></sc-if></div></sc-for></dl></div>
+<details><summary style="min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 5px">What we’ve said</summary><div style="max-height: 230px; overflow-y: auto; margin-top: 6px"><sc-for list="{{ log }}" as="l" hint-placeholder-count="4"><p style="padding: 4px 0; font-size: 17px"><b style="font-weight: 600">{{ l.who }}:</b> {{ l.text }}</p></sc-for></div></details>
+<div style="margin-top: auto; font-size: 17px"><p style="font-weight: 600">Rather call us?</p><p>555-0142, Monday to Friday, 8 AM to 5 PM</p><p style="margin-top: 14px; color: #5b5233">Asha is automated, and these patients are made up. In an emergency, call your local emergency number.</p></div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":900}}'>
+const DOCTOR = { 'Primary care': 'Dr. Lena Ortiz', 'Orthopedics': 'Dr. Samuel Hale' };
+const OPEN = {
+  'Primary care': [[['Tuesday 5 January', ['10:00 AM', '2:30 PM']], ['Thursday 7 January', ['9:00 AM']]], [['Monday 11 January', ['11:00 AM', '3:00 PM']], ['Wednesday 13 January', ['8:30 AM']]]],
+  'Orthopedics': [[['Wednesday 6 January', ['11:00 AM']], ['Thursday 7 January', ['3:30 PM']], ['Friday 8 January', ['1:30 PM']]], [['Tuesday 12 January', ['9:30 AM', '2:00 PM']]]]
+};
+const FAQ = [['Where do I park?', 'Parking is free in the garage next to the main entrance.', /park/], ['When are you open?', 'We are open Monday to Friday, 8 AM to 5 PM.', /hour|open|close/], ['What should I bring?', 'Bring a photo ID, your insurance card and a list of your medicines.', /bring/], ['Do you take my insurance?', 'We accept most major plans. Staff can check yours before the visit.', /insur/]];
+const FIRST = { at: 'need', why: 'book', name: '', dob: '', ok: false, clinic: '', slot: null, week: 0, faq: 0, tries: 0, err: '', booked: { day: 'Monday 4 January', time: '3:00 PM', clinic: 'Primary care' } };
+const STEPS = { id: 1, clinic: 2, time: 3, confirm: 4 }, NAMES = ['', 'who you are', 'which clinic', 'pick a time', 'check and book'];
+const at = (v) => v.day + ' at ' + v.time;
+class Component extends DCLogic {
+  state = { ...FIRST, at: 'time', name: 'Maya Fernandes', dob: '14 March 1988', ok: true, clinic: 'Primary care', draft: '', big: false,
+    past: [{ ...FIRST }, { ...FIRST, at: 'id', name: 'Maya Fernandes', dob: '14 March 1988' }, { ...FIRST, at: 'clinic', name: 'Maya Fernandes', dob: '14 March 1988', ok: true }],
+    log: [['Asha', 'Hello, I am Asha. What do you need today?'], ['You', 'Book a visit'], ['Asha', 'First, who is the visit for?'], ['You', 'Maya Fernandes'], ['Asha', 'Which clinic do you need?'], ['You', 'Primary care']] };
+  snap(s) { const o = {}; for (const k in FIRST) o[k] = s[k]; return o; }
+  go(next, said) {
+    this.setState((s) => { const n = { ...s, err: '', ...next }; return { ...next, err: next.err || '', draft: '', past: [...s.past, this.snap(s)], log: [...s.log, ...(said ? [['You', said]] : []), ['Asha', this.words(n).line]] }; });
+  }
+  words(s) {
+    const v = s.slot;
+    return {
+      need: { line: 'Hello, I’m Asha. What do you need today?', help: 'Choose one, or type it in your own words below.' },
+      id: { line: 'First, who is the visit for?', help: 'We ask so that nobody else can see or change your visits.' },
+      clinic: { line: 'Which clinic do you need?', help: 'Not sure? Choose primary care and they will guide you.' },
+      time: { line: 'Which time suits you?', help: DOCTOR[s.clinic] + ' has these times open. Each visit is one hour.' },
+      confirm: { line: v ? at(v) + (s.why === 'change' ? '. Move your visit here?' : '. Shall I book it?') : '', help: v ? DOCTOR[s.clinic] + ', ' + s.clinic.toLowerCase() + '. Nothing is booked until you say yes.' : '' },
+      done: { line: 'See you ' + at(s.booked || { day: '', time: '' }), help: 'With ' + DOCTOR[(s.booked || {}).clinic] + '.' },
+      manage: { line: s.booked ? 'Is this the visit you want to change?' : 'You have no upcoming visits', help: s.booked ? at(s.booked) + ' with ' + DOCTOR[s.booked.clinic] + '.' : 'Would you like to book one?' },
+      cancel: { line: 'Cancel your visit on ' + (s.booked ? at(s.booked) : '') + '?', help: 'Someone else will be able to take this time.' },
+      gone: { line: 'Your visit is cancelled', help: 'You can book again whenever you are ready.' },
+      ask: { line: 'What would you like to know?', help: '' },
+      answer: { line: FAQ[s.faq][1], help: 'Did that answer your question?' },
+      staff: { line: 'I’m connecting you to the front desk', help: 'Please stay here. They can see what you have told me, so you won’t need to repeat it.' },
+      sos: { line: 'Call your local emergency number now', help: 'What you described may be an emergency. I have stopped the booking and told the front desk.' }
+    }[s.at];
+  }
+  start(why, said) { const s = this.state; this.go({ why, at: !s.ok ? 'id' : why === 'change' ? 'manage' : 'clinic', week: 0, slot: null }, said); }
+  say(raw) {
+    const text = raw.trim(), t = text.toLowerCase(), s = this.state;
+    if (!t) return;
+    if (/chest pain|can.?t breathe|cannot breathe|stroke|suicid|overdose|bleeding heavily/.test(t)) return this.go({ at: 'sos' }, text);
+    if (/person|human|staff|someone/.test(t)) return this.go({ at: 'staff' }, text);
+    if (s.at === 'clinic' && /ortho|bone|knee|joint|back/.test(t)) return this.go({ at: 'time', clinic: 'Orthopedics' }, text);
+    if (s.at === 'clinic' && /primary|check|general|family/.test(t)) return this.go({ at: 'time', clinic: 'Primary care' }, text);
+    if (s.at === 'time') { const all = OPEN[s.clinic].flat().flatMap(([day, l]) => l.map((time) => ({ day, time, clinic: s.clinic }))); const hit = all.find((v) => t.includes(v.time.split(' ')[0])) || all.find((v) => t.includes(v.day.split(' ')[0].toLowerCase().slice(0, 3))); if (hit) return this.go({ at: 'confirm', slot: hit }, text); }
+    if (/^(yes|yeah|ok|sure)/.test(t) && this.yes) return this.yes(text);
+    if (/^no\b/.test(t) && this.no) return this.no(text);
+    if (/cancel|change|move|reschedul/.test(t)) return this.start('change', text);
+    if (/book|appointment|check|visit|doctor/.test(t)) return this.start('book', text);
+    const f = FAQ.findIndex((x) => x[2].test(t));
+    if (f >= 0) return this.go({ at: 'answer', faq: f }, text);
+    this.go({ at: 'need' }, text);
+  }
+  renderVals() {
+    const s = this.state, w = this.words(s), g = (n, said) => () => this.go(n, said);
+    const list = {
+      need: [['Book a visit', 'See open times and choose one', () => this.start('book', 'Book a visit')], ['Change or cancel a visit', 'Find it, then move it or cancel it', () => this.start('change', 'Change or cancel a visit')], ['Ask a question', 'Parking, opening hours, insurance', g({ at: 'ask' }, 'Ask a question')]],
+      clinic: [['Primary care', 'Check-ups, new symptoms, prescriptions', g({ at: 'time', clinic: 'Primary care' }, 'Primary care')], ['Orthopedics', 'Bones, joints, back and sports injuries', g({ at: 'time', clinic: 'Orthopedics' }, 'Orthopedics')], ['Something else', 'The front desk will help you', g({ at: 'staff' }, 'Something else')]],
+      ask: FAQ.map((f, i) => [f[0], '', g({ at: 'answer', faq: i }, f[0])]),
+      manage: s.booked ? [['Move it', 'Choose another time', g({ at: 'time', why: 'change', clinic: s.booked.clinic, week: 0 }, 'Move it')], ['Cancel it', 'I’ll ask you to confirm first', g({ at: 'cancel' }, 'Cancel it')], ['Keep it as it is', '', g({ at: 'need' }, 'Keep it')]] : [['Book a visit', 'See open times and choose one', () => this.start('book', 'Book a visit')]]
+    }[s.at];
+    const yn = {
+      confirm: [s.why === 'change' ? 'Yes, move it' : 'Yes, book it', 'Choose another time', (x) => this.go({ at: 'done', booked: s.slot }, x), (x) => this.go({ at: 'time', slot: null }, x)],
+      cancel: ['Yes, cancel it', 'No, keep it', (x) => this.go({ at: 'gone', booked: null, slot: null }, x), (x) => this.go({ at: 'manage' }, x)],
+      answer: ['Yes, thanks', 'No, talk to a person', (x) => this.go({ at: 'need' }, x), (x) => this.go({ at: 'staff' }, x)],
+      gone: ['Book another visit', 'That’s all, thanks', (x) => this.start('book', x), (x) => this.go({ at: 'need' }, x)]
+    }[s.at];
+    this.yes = yn && ((x) => yn[2](x || yn[0])); this.no = yn && ((x) => yn[3](x || yn[1]));
+    const n = STEPS[s.at] || 0, end = s.at === 'sos' || s.at === 'staff', shown = s.slot || (s.at === 'done' ? s.booked : null);
+    const ed = (at) => !end && s.at !== at && s.at !== 'done' && n ? () => this.go({ at, slot: null }, 'Change that') : null;
+    return {
+      ...w, hasHelp: !!w.help, headInk: s.at === 'sos' ? '#a81e14' : '#12303d', ok: s.at === 'done' || s.at === 'gone', okText: s.at === 'gone' ? 'Cancelled' : s.why === 'change' ? 'Your visit is moved' : 'You’re booked',
+      isChoice: !!list, choices: (list || []).map(([t, sub, go]) => ({ t, s: sub, go })), isId: s.at === 'id', isTime: s.at === 'time', isYes: !!yn, isDone: s.at === 'done', isSos: s.at === 'sos', canType: !end && s.at !== 'id',
+      yesLabel: yn && yn[0], noLabel: yn && yn[1], yes: () => this.yes(), no: () => this.no(), more: g({ at: 'need', slot: null }, 'I need something else'), person: g({ at: 'staff' }, 'Talk to a person'),
+      name: s.name, dob: s.dob, setName: (e) => this.setState({ name: e.target.value }), setDob: (e) => this.setState({ dob: e.target.value }), idError: s.err,
+      idNext: () => { const bad = !/\S+\s+\S+/.test(s.name.trim()) ? 'Please enter your first and last name.' : !/\d/.test(s.dob) ? 'Please enter your date of birth, for example 14 March 1988.' : ''; if (bad) return s.tries ? this.go({ at: 'staff' }, 'I need help') : this.setState({ err: bad, tries: 1 }); this.go({ ok: true, tries: 0, at: s.why === 'change' ? 'manage' : 'clinic' }, s.name.trim()); },
+      days: s.clinic ? OPEN[s.clinic][s.week].map(([day, l]) => ({ label: day, slots: l.map((time) => ({ label: time, go: g({ at: 'confirm', slot: { day, time, clinic: s.clinic } }, day + ' at ' + time) })) })) : [],
+      later: () => this.setState({ week: s.week ? 0 : 1 }), laterLabel: s.week ? 'See earlier times' : 'See later times',
+      canBack: s.past.length > 0 && s.at !== 'done' && s.at !== 'sos', back: () => { const past = s.past.slice(), p = past.pop(); if (p) this.setState({ ...p, past }); },
+      hasSteps: !!n, stepText: 'Step ' + n + ' of 4: ' + NAMES[n], bars: [1, 2, 3, 4].map((i) => i < n ? '#143f50' : i === n ? '#ffbe1a' : '#d5e1e6'),
+      rows: [['Who', s.ok ? s.name : '', 'id'], ['Clinic', s.clinic, 'clinic'], ['Doctor', DOCTOR[s.clinic] || '', ''], ['Day and time', shown ? at(shown) : '', 'time']].map(([k, v, to]) => ({ k, v: v || 'Not chosen yet', w: v ? 600 : 400, edit: v && to ? ed(to) : null, aria: 'Change ' + k.toLowerCase() })),
+      log: s.log.map(([who, text]) => ({ who, text })),
+      draft: s.draft, hint: s.at === 'time' ? 'For example, Thursday morning' : 'For example, I need a check-up', type: (e) => this.setState({ draft: e.target.value }), key: (e) => { if (e.key === 'Enter') this.say(this.state.draft); }, send: () => this.say(this.state.draft),
+      big: s.big, zoom: s.big ? 1.2 : 1, sizeLabel: s.big ? 'Normal text' : 'Larger text', size: () => this.setState({ big: !s.big })
+    };
+  }
+}
+</script>
+</body>
+</html>

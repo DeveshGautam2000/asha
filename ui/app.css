@@ -1,0 +1,39 @@
+/* Shared by every page. Colours, focus ring and buttons come from tokens.css. */
+* { box-sizing: border-box; }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: var(--teal); text-underline-offset: 5px; }
+a:hover { color: var(--teal-dark); text-decoration-thickness: 3px; }
+h1 { font-size: 44px; line-height: 1.08; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+body { display: flex; flex-direction: column; min-height: 100vh; }
+main { flex: 1 1 auto; }
+main:focus { outline: none; }
+
+.skip { position: absolute; left: 12px; top: -100px; z-index: 9; padding: 12px 16px; background: var(--white); }
+.skip:focus { top: 12px; }
+.logo { display: inline-flex; align-items: center; min-height: 48px; }
+
+/* Patient header */
+.patient-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; padding: 14px 48px; border-bottom: 1px solid var(--line); }
+.patient-header .logo { margin-right: auto; }
+.patient-header a { display: inline-flex; align-items: center; min-height: 48px; }
+
+/* Staff menu */
+.staff-menu { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 10px 32px; background: var(--teal); color: var(--white); }
+.staff-menu .logo { width: auto; height: 32px; min-height: 0; margin-right: 14px; }
+.staff-menu a { display: inline-flex; align-items: center; min-height: 44px; border-bottom: 4px solid transparent; color: var(--white); font-weight: 500; text-decoration: none; }
+.staff-menu a:hover { color: var(--marigold); }
+.staff-menu a[aria-current] { border-color: var(--marigold); font-weight: 700; }
+.staff-menu .sign-out { margin-left: auto; border: 0; font-weight: 400; text-decoration: underline; }
+
+/* A page with one short message */
+.plain { max-width: 760px; padding: 64px 48px; }
+.plain p { margin: 10px 0 26px; color: var(--muted); font-size: 20px; }
+
+@media (max-width: 900px) {
+  h1 { font-size: 34px; }
+  .patient-header { padding: 14px 18px; }
+  .staff-menu { padding: 10px 16px; }
+  .staff-menu .sign-out { margin-left: 0; }
+  .plain { padding: 40px 18px; }
+}

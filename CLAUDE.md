@@ -1,7 +1,8 @@
 # Asha
 
-Learning replica of a clinic scheduling assistant. `SPEC.md` is the source of truth;
-`design/chat-window.dc.html` is the reference for look, copy and states (not for logic).
+Learning replica of a clinic scheduling assistant. `SPEC-V2.md` is the source of truth for the full app, starting
+with its section 11 (agreed changes). `SPEC.md` (version 1, already built) still applies where they don't disagree.
+`design/screens/` shows how each page should look; `design/*.dc.html` has the exact copy and styles (not the logic).
 
 ## Commands
 - `uv sync`: install everything
@@ -20,7 +21,8 @@ Learning replica of a clinic scheduling assistant. `SPEC.md` is the source of tr
 - The model never calls HTTP itself, only typed tools.
 - Asha's turns: at most 2 sentences and 30 words, one question at a time.
 - UI is plain HTML, CSS and JavaScript. No Node, no build step.
+- Pages share one header, staff menu and stylesheet: `api/pages.py`, `ui/pages/` and `ui/app.css`. Use the colours in `ui/tokens.css`.
 
 ## Working story by story
-Follow the build order in SPEC.md section 7. Show a short plan before each story. Afterwards run the tests,
+Follow the build order in SPEC-V2.md section 9. Show a short plan before each story. Afterwards run the tests,
 show the results and wait for the go-ahead. One commit per story, prefixed with its id (`US-1.1: patient lookup`).

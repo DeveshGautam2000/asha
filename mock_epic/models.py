@@ -80,6 +80,7 @@ class Slot(SQLModel, table=True):
 class AppointmentCreate(SQLModel):
     patient_id: int
     slot_id: int
+    reason: str | None = Field(default=None, max_length=80)
 
 
 class AppointmentMove(SQLModel):
@@ -90,6 +91,7 @@ class AppointmentRead(SQLModel):
     id: int
     patient_id: int
     status: AppointmentStatus
+    reason: str | None = None
     slot: SlotRead
 
 
@@ -103,6 +105,7 @@ class Appointment(SQLModel, table=True):
     patient_id: int = Field(foreign_key="patient.id")
     slot_id: int = Field(foreign_key="slot.id")
     status: str = "booked"
+    reason: str | None = None  # such as "Check-up", or in the patient's words
     slot: Slot = Relationship()
 
 

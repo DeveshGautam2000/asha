@@ -108,6 +108,7 @@ class SlotQuery(BaseModel):
 class BookingQuery(BaseModel):
     patient_id: int
     slot_id: int
+    reason: str | None = None
 
 
 class MoveQuery(BaseModel):
@@ -138,6 +139,10 @@ class EpicSlot(BaseModel):
 class EpicAppointment(BaseModel):
     id: int
     slot: EpicSlot
+    reason: str | None = None
+
+    def to_appointment(self) -> Appointment:
+        return Appointment(id=self.id, slot=self.slot.to_slot(), reason=self.reason)
 
 
 class Block(BaseModel):
@@ -196,13 +201,27 @@ def cancel_appointment(appointment_id: int) -> None:
         call.result = "Cancelled, time freed"
 
 
+def restore_appointment(appointment_id: int) -> None:
+    """Undo a cancellation. Raises TimeTaken if someone else has the time now."""
+    claim_time("restore_appointment", "POST", f"/Appointment/{appointment_id}/restore")
+
+
 def list_appointments(patient_id: int, tries: int = TRIES) -> list[Appointment]:
     """A patient's upcoming visits, earliest first."""
     with tool_call("list_appointments") as call:
         response = request("GET", "/Appointment", tries, params={"patient": patient_id})
         found = TypeAdapter(list[EpicAppointment]).validate_json(response.content)
         call.result = f"{len(found)} upcoming" if found else "None found"
-        return [Appointment(id=visit.id, slot=visit.slot.to_slot()) for visit in found]
+        return [visit.to_appointment() for visit in found]
+
+
+def list_earlier_appointments(patient_id: int) -> list[Appointment]:
+    """A patient's visits before today, latest first."""
+    with tool_call("list_earlier_appointments") as call:
+        response = request("GET", "/Appointment", params={"patient": patient_id, "earlier": True})
+        found = TypeAdapter(list[EpicAppointment]).validate_json(response.content)
+        call.result = f"{len(found)} earlier"
+        return [visit.to_appointment() for visit in found]
 
 
 def clinician_week(clinician_id: int, week_start: date, tries: int = TRIES) -> Week:

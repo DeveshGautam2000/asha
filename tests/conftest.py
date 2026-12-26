@@ -8,6 +8,7 @@ from sqlmodel import Session, create_engine
 
 from agent.config import Settings
 from agent.faq_rag import sections
+from api.store import connect
 from mock_epic.db import get_session
 from mock_epic.main import app, get_settings, get_today
 from mock_epic.seed import seed
@@ -36,6 +37,16 @@ def no_real_services(monkeypatch):
     monkeypatch.setattr("agent.tools.get_client", refuse)
     monkeypatch.setattr("agent.tools.sleep", lambda seconds: None)
     monkeypatch.setattr("agent.faq_rag.nearest", nearest_by_words)
+    monkeypatch.setattr("api.store.get_engine", refuse)
+
+
+@pytest.fixture
+def store(monkeypatch):
+    """An empty in-memory copy of Asha's own database."""
+    engine = connect("sqlite://", poolclass=StaticPool)
+    monkeypatch.setattr("api.store.get_engine", lambda: engine)
+    yield engine
+    engine.dispose()
 
 
 TODAY = date(2027, 1, 4)  # the Monday of the sample conversations

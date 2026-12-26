@@ -85,7 +85,9 @@ def no_model(monkeypatch):
 
 def visits(engine, patient=1):
     with Session(engine) as session:
-        query = select(Appointment).where(Appointment.patient_id == patient, Appointment.status == "booked")
+        query = select(Appointment).join(Slot).where(
+            Appointment.patient_id == patient, Appointment.status == "booked", Slot.start >= TODAY,
+        )
         return sorted(visit.slot.start.isoformat(timespec="minutes") for visit in session.exec(query))
 
 

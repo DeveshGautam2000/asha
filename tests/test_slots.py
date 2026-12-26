@@ -16,8 +16,9 @@ def starts(response):
 
 
 def all_slots(engine):
+    """Every time in the diary, apart from Maya's visits last year."""
     with Session(engine) as session:
-        return session.exec(select(Slot).order_by(Slot.practitioner_id, Slot.start)).all()
+        return session.exec(select(Slot).where(Slot.start >= date(2027, 1, 1)).order_by(Slot.practitioner_id, Slot.start)).all()
 
 
 # Seed data

@@ -58,6 +58,14 @@ BUSY = {
 }
 
 
+# Maya's visits in the past, from the My visits design.
+EARLIER_VISITS = [
+    (datetime(2026, 1, 19, 10), "Dr. Lena Ortiz", "Check-up"),
+    (datetime(2026, 6, 3, 11), "Dr. Samuel Hale", "Knee pain"),
+    (datetime(2026, 10, 12, 10), "Dr. Lena Ortiz", "Check-up"),
+]
+
+
 def fake_patients() -> list[Patient]:
     fake = Faker("en_US")
     fake.seed_instance(SEED)
@@ -97,7 +105,10 @@ def slots_for_day(clinician: Practitioner, day: date) -> list[Slot]:
 def add_mayas_visit(session: Session, today: date) -> None:
     """Give Maya the Monday 3 PM visit from the sample conversations, once."""
     maya = session.exec(select(Patient).where(Patient.name_key == name_key("Maya Fernandes"))).one()
-    if session.exec(select(Appointment).where(Appointment.patient_id == maya.id)).first():
+    last_earlier_visit = EARLIER_VISITS[-1][0]
+    if session.exec(
+        select(Appointment).join(Slot).where(Appointment.patient_id == maya.id, Slot.start > last_earlier_visit)
+    ).first():
         return
     # Monday 4 January 2027, or the next Monday once that has passed.
     earliest = max(today, date(2027, 1, 4))
@@ -108,7 +119,17 @@ def add_mayas_visit(session: Session, today: date) -> None:
         .where(Practitioner.name == "Dr. Lena Ortiz", Slot.start == datetime.combine(monday, time(15)))
     ).first()
     if slot:
-        session.add(Appointment(patient_id=maya.id, slot_id=slot.id))
+        session.add(Appointment(patient_id=maya.id, slot_id=slot.id, reason="Check-up"))
+
+
+def add_mayas_earlier_visits(session: Session, today: date) -> None:
+    maya = session.exec(select(Patient).where(Patient.name_key == name_key("Maya Fernandes"))).one()
+    for start, doctor, reason in EARLIER_VISITS:
+        clinician = session.exec(select(Practitioner).where(Practitioner.name == doctor)).one()
+        taken = select(Slot).where(Slot.practitioner_id == clinician.id, Slot.start == start)
+        if start.date() < today and session.exec(taken).first() is None:
+            slot = Slot(practitioner_id=clinician.id, start=start, minutes=60, status="busy")
+            session.add(Appointment(patient_id=maya.id, slot=slot, reason=reason))
 
 
 def allow_more_doctors(engine: Engine) -> None:
@@ -123,9 +144,18 @@ def allow_more_doctors(engine: Engine) -> None:
         connection.execute(text("ALTER TABLE practitioner_new RENAME TO practitioner"))
 
 
+def add_visit_reasons(engine: Engine) -> None:
+    """Databases made before My visits have no reason for each visit."""
+    with engine.begin() as connection:
+        columns = [column.name for column in connection.execute(text("PRAGMA table_info(appointment)"))]
+        if columns and "reason" not in columns:
+            connection.execute(text("ALTER TABLE appointment ADD COLUMN reason VARCHAR"))
+
+
 def seed(engine: Engine, today: date) -> None:
     """Create the tables and add whatever is missing. Existing patients, times and visits are never changed."""
     allow_more_doctors(engine)
+    add_visit_reasons(engine)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         if session.exec(select(Patient)).first() is None:
@@ -143,4 +173,5 @@ def seed(engine: Engine, today: date) -> None:
                     session.add_all(slots_for_day(clinician, day))
         session.flush()
         add_mayas_visit(session, today)
+        add_mayas_earlier_visits(session, today)
         session.commit()

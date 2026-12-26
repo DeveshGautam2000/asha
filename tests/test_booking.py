@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 import httpx
 import pytest
@@ -45,8 +46,10 @@ def said(state):
 
 
 def visits(engine):
+    """Maya's upcoming visits. She also has some from last year."""
     with Session(engine) as session:
-        return [a.slot.start.isoformat(timespec="minutes") for a in session.exec(select(Appointment).where(Appointment.patient_id == 1, Appointment.status == "booked").order_by(Appointment.id))]
+        query = select(Appointment).join(Slot).where(Appointment.patient_id == 1, Appointment.status == "booked", Slot.start >= date(2027, 1, 4))
+        return [a.slot.start.isoformat(timespec="minutes") for a in session.exec(query.order_by(Appointment.id))]
 
 
 def take(engine, *slot_ids):

@@ -1,0 +1,51 @@
+<section class="visits-top" id="top" tabindex="-1">
+  <div aria-live="polite">
+    <h1 id="title">My visits</h1>
+    <p class="visits-when" id="when">One moment.</p>
+    <p class="visits-about" id="about" hidden></p>
+  </div>
+  <p class="error" id="error" role="alert" hidden></p>
+  <div class="row" id="buttons"></div>
+  <form class="who" id="who" novalidate hidden>
+    <label for="name">Full name</label>
+    <input id="name" autocomplete="off" aria-describedby="error">
+    <label for="birthdate">Date of birth</label>
+    <p id="birthdate-hint">For example, 14 March 1988</p>
+    <input id="birthdate" autocomplete="off" aria-describedby="birthdate-hint error">
+    <button class="btn btn-primary">Continue</button>
+  </form>
+  <noscript><p>This page needs JavaScript. You can call the front desk on 555-0142 instead.</p></noscript>
+</section>
+<div class="visits-more" id="more" hidden>
+  <section id="before">
+    <h2>Before you come</h2>
+    <ul class="lines">
+      <li>Bring a photo ID, your insurance card and a list of your medicines.</li>
+      <li>Parking is free in the garage next to the main entrance.</li>
+      <li>Please arrive ten minutes early.</li>
+    </ul>
+  </section>
+  <section id="later-visits" hidden>
+    <h2>After that</h2>
+    <ul class="lines" id="later"></ul>
+  </section>
+  <section>
+    <h2 id="reminders-title">Reminders</h2>
+    <div class="reminders" role="group" aria-labelledby="reminders-title">
+      <label><input type="checkbox" name="day_before"><span>Text me the day before</span></label>
+      <label><input type="checkbox" name="two_hours_before"><span>Text me two hours before</span></label>
+      <label><input type="checkbox" name="email_details"><span>Email me the details</span></label>
+    </div>
+    <p class="quiet">Your choices are saved, but this is a demo, so nothing is sent.</p>
+    <p class="saved" id="saved" role="status"></p>
+  </section>
+  <section>
+    <h2>Earlier visits</h2>
+    <table class="earlier" id="earlier">
+      <thead><tr><th scope="col">Date</th><th scope="col">Reason</th><th scope="col">Doctor</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="no-earlier" hidden>You have no earlier visits with us.</p>
+  </section>
+</div>
+<script src="/visits.js"></script>

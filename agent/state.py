@@ -48,6 +48,7 @@ class Slot(BaseModel):
 class Appointment(BaseModel):
     id: int
     slot: Slot
+    reason: str | None = None  # may be in the patient's words, so never logged
 
 
 class Alert(BaseModel):

@@ -21,6 +21,8 @@ class TalkRequest(BaseModel):
     turn: int | None = None
     text: str | None = Field(default=None, min_length=1, max_length=1000)
     choice: str | None = Field(default=None, min_length=1, max_length=64)
+    from_visits: bool = False  # to start as the patient verified on My visits
+    visit: int | None = None  # the one to move, from My visits
 
 
 class Choice(BaseModel):

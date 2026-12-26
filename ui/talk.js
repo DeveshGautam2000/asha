@@ -248,6 +248,10 @@ who.addEventListener("submit", (event) => {
 });
 
 // The home page's choices open /talk?need=book, change, question or person.
-const need = new URLSearchParams(location.search).get("need");
+// Links on My visits add from=visits, and the visit to move.
+const opened = new URLSearchParams(location.search), need = opened.get("need");
 if (location.search) history.replaceState(null, "", location.pathname); // so refreshing doesn't ask again
-send("/api/talk", need ? { choice: need.slice(0, 64) } : {});
+send("/api/talk", {
+  ...(need && { choice: need.slice(0, 64) }),
+  ...(opened.get("from") === "visits" && { from_visits: true, visit: Number.parseInt(opened.get("visit"), 10) || null }),
+});

@@ -41,6 +41,15 @@ def full(when: datetime) -> str:
     return f"{full_day(when)} at {clock(when)} {when:%p}"
 
 
+def full_date(when: datetime) -> str:
+    return f"{when.day} {when:%B} {when.year}"
+
+
+def length(minutes: int) -> str:
+    known = {30: "half an hour", 60: "one hour", 90: "an hour and a half", 120: "two hours"}
+    return known.get(minutes, f"{minutes} minutes")
+
+
 def named_times(text: str, times: list[datetime]) -> list[int] | None:
     """Return the positions of the times the text could mean, or None if it doesn't clearly name one."""
     text = " ".join(text.lower().replace("\u2019", "'").split())

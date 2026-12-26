@@ -1,3 +1,5 @@
+from datetime import date
+
 import httpx
 import pytest
 from sqlmodel import Session, select
@@ -50,7 +52,7 @@ def said(state):
 
 def visits(engine):
     with Session(engine) as session:
-        query = select(Appointment).where(Appointment.patient_id == 1, Appointment.status == "booked")
+        query = select(Appointment).join(Slot).where(Appointment.patient_id == 1, Appointment.status == "booked", Slot.start >= date(2027, 1, 4))
         return sorted(a.slot.start.isoformat(timespec="minutes") for a in session.exec(query))
 
 

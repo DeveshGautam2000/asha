@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
@@ -210,6 +211,54 @@ def test_repeating_a_cancellation_does_not_free_someone_elses_time(client):
     assert status_of(client, slot_id) == "busy"
 
 
+def test_undoing_a_cancellation_takes_the_time_back(client):
+    slot_id = free_slots(client)[0]
+    visit = book(client, slot_id).json()
+    client.delete(f"/Appointment/{visit['id']}")
+    for _ in range(2):  # safe to repeat
+        response = client.post(f"/Appointment/{visit['id']}/restore")
+        assert (response.status_code, response.json()["status"]) == (200, "booked")
+    assert status_of(client, slot_id) == "busy"
+    assert [found["id"] for found in visits(client)] == [visit["id"]]
+
+
+def test_a_cancellation_cannot_be_undone_once_the_time_is_taken(client):
+    slot_id = free_slots(client)[0]
+    visit = book(client, slot_id).json()
+    client.delete(f"/Appointment/{visit['id']}")
+    book(client, slot_id, patient_id=3)
+    assert client.post(f"/Appointment/{visit['id']}/restore").status_code == 409
+    assert visits(client) == []
+    assert len(visits(client, 3)) == 1
+    assert client.post("/Appointment/999/restore").status_code == 404
+
+
+def test_the_reason_is_kept_with_the_visit(client):
+    body = {"patient_id": OTHER, "slot_id": free_slots(client)[0], "reason": "Knee"}
+    assert client.post("/Appointment", json=body, headers={"Idempotency-Key": "k"}).json()["reason"] == "Knee"
+    assert visits(client)[0]["reason"] == "Knee"
+    assert client.post("/Appointment", json={**body, "reason": "x" * 81}).status_code == 422
+
+
+def test_earlier_visits_come_latest_first(client):
+    found = client.get("/Appointment", params={"patient": MAYA, "earlier": True}).json()
+    assert [(visit["slot"]["start"][:10], visit["reason"], visit["slot"]["practitioner"]["name"]) for visit in found] == [
+        ("2026-10-12", "Check-up", "Dr. Lena Ortiz"), ("2026-06-03", "Knee pain", "Dr. Samuel Hale"),
+        ("2026-01-19", "Check-up", "Dr. Lena Ortiz"),
+    ]
+    assert client.get("/Appointment", params={"patient": OTHER, "earlier": True}).json() == []
+
+
+def test_databases_without_reasons_are_upgraded(file_engine):
+    with file_engine.begin() as connection:
+        connection.execute(text("ALTER TABLE appointment DROP COLUMN reason"))
+        before = connection.execute(text("SELECT id, patient_id, slot_id, status FROM appointment")).all()
+    for _ in range(2):
+        seed(file_engine, date(2027, 1, 4))
+    with file_engine.begin() as connection:
+        assert connection.execute(text("SELECT id, patient_id, slot_id, status FROM appointment")).all() == before
+
+
 def test_unknown_appointment(client):
     assert client.delete("/Appointment/999").status_code == 404
     assert client.patch("/Appointment/999", json={"slot_id": 9}).status_code == 404
@@ -242,7 +291,16 @@ def test_mayas_visit_is_on_a_monday_still_to_come(today, expected):
     engine = create_engine("sqlite://", poolclass=StaticPool)
     seed(engine, today)
     with Session(engine) as session:
-        assert session.exec(select(Appointment)).one().slot.start.date() == expected
+        coming = select(Appointment).join(Slot).where(Slot.start >= date(2027, 1, 1))
+        assert session.exec(coming).one().slot.start.date() == expected
+
+
+def test_her_earlier_visits_do_not_stop_the_monday_one_being_added_later(client):
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    for today, expected in ((date(2026, 12, 1), 3), (date(2027, 1, 4), 4), (date(2027, 1, 4), 4)):
+        seed(engine, today)  # Monday 4 January is too far ahead the first time
+        with Session(engine) as session:
+            assert len(session.exec(select(Appointment)).all()) == expected
 
 
 def test_restarting_does_not_bring_back_a_cancelled_visit(client, engine):

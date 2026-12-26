@@ -33,6 +33,7 @@ from agent.tools import (
 
 MAX_OFFERED = 3
 DAYS_TO_SEARCH = 28
+MAX_REASON = 80  # characters kept with the visit
 
 # Specialties the patient names outright.
 NAMED = {
@@ -351,7 +352,8 @@ def book(state: CallState) -> dict:
         if moving:
             appointment_id = reschedule(MoveQuery(appointment_id=moving.id, slot_id=slot_id))
         else:
-            query = BookingQuery(patient_id=state.verified_patient_id, slot_id=slot_id)
+            reason = state.visit_reason[:MAX_REASON] if state.visit_reason and state.specialty == "orthopedics" else None
+            query = BookingQuery(patient_id=state.verified_patient_id, slot_id=slot_id, reason=reason)
             appointment_id = book_appointment(query, state.booking_key)
     except TimeTaken:
         return offer_again(state, gone=True)

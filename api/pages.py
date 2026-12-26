@@ -16,6 +16,7 @@ PATIENT_LINKS = {
     "visits": '<a href="/visits">My visits</a>',
     "talk": '<a href="/talk">Talk to Asha</a>',
     "person": '<button class="btn btn-secondary btn-small" id="person" type="button">Talk to a person</button>',
+    "sign-out": '<button class="link" id="sign-out" type="button" hidden>Sign out</button>',
     "call": '<a href="tel:5550142">Call 555-0142</a>',
 }
 STAFF_PAGES = {
@@ -63,7 +64,7 @@ def home() -> HTMLResponse:
 
 @router.get("/visits")
 def visits() -> HTMLResponse:
-    return patient_page("My visits", part("not-built", name="My visits"), ["talk", "call"])  # until A-7
+    return patient_page("My visits", part("visits"), ["talk", "sign-out"])
 
 
 @router.get("/staff/sign-in")

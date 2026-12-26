@@ -141,28 +141,32 @@ def book(
 
     if session.get(Patient, request.patient_id) is None:
         raise HTTPException(404, "No such patient")
-    appointment = Appointment(patient_id=request.patient_id, slot=claim_slot(session, request.slot_id))
+    slot = claim_slot(session, request.slot_id)
+    appointment = Appointment(patient_id=request.patient_id, slot=slot, reason=request.reason)
     session.add(appointment)
     session.flush()
     result = AppointmentRead.model_validate(appointment)
     if idempotency_key:
-        session.add(BookingRequest(key=idempotency_key, **request.model_dump(), response=result.model_dump_json()))
+        session.add(BookingRequest(
+            key=idempotency_key, patient_id=request.patient_id, slot_id=request.slot_id, response=result.model_dump_json(),
+        ))
     session.commit()
     return result
 
 
 @router.get("/Appointment", response_model=list[AppointmentRead])
-def upcoming_appointments(patient: int, session: DbSession, today: Today) -> list[Appointment]:
-    """Return a patient's booked visits from today onwards, earliest first."""
+def appointments(patient: int, session: DbSession, today: Today, earlier: bool = False) -> list[Appointment]:
+    """Return a patient's booked visits from today onwards, or those before today. The nearest comes first."""
+    midnight = datetime.combine(today, time())
     query = (
         select(Appointment)
         .join(Slot)
         .where(
             Appointment.patient_id == patient,
             Appointment.status == "booked",
-            Slot.start >= datetime.combine(today, time()),
+            Slot.start < midnight if earlier else Slot.start >= midnight,
         )
-        .order_by(Slot.start)
+        .order_by(Slot.start.desc() if earlier else Slot.start)
     )
     return list(session.exec(query))
 
@@ -200,6 +204,21 @@ def cancel(appointment_id: int, session: DbSession) -> None:
         appointment.status = "cancelled"
         appointment.slot.status = "free"
     session.commit()
+
+
+
+@router.post("/Appointment/{appointment_id}/restore")
+def restore(appointment_id: int, session: DbSession) -> AppointmentRead:
+    """Undo a cancellation, unless someone has taken the time. Repeating it is safe."""
+    begin_write(session)
+    appointment = get_appointment(session, appointment_id)
+    if appointment.status == "cancelled":
+        claim_slot(session, appointment.slot_id)
+        appointment.status = "booked"
+        session.flush()
+    result = AppointmentRead.model_validate(appointment)
+    session.commit()
+    return result
 
 
 app.include_router(router)

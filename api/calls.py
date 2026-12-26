@@ -8,6 +8,7 @@ from agent.graph import start_call, take_turn
 from agent.nodes.booking import start_booking
 from agent.nodes.identity import change_patient
 from agent.state import CallState, Message
+from agent.times import full
 from api.schemas import VisitSoFar
 from api.screens import NOT_EMERGENCY, PERSON, just_said, screen, visit_so_far
 
@@ -27,9 +28,11 @@ calls: dict[str, Call] = {}
 calls_lock = Lock()
 
 
-def start() -> Call:
+def start(patient_id: int | None = None, name: str | None = None) -> Call:
+    """Start a call, already verified for a patient who comes from My visits."""
     call_id = f"c_{uuid4().hex}"
-    call = Call(start_call(call_id))
+    state = start_call(call_id)
+    call = Call(state.model_copy(update={"verified_patient_id": patient_id, "patient_name": name}))
     with calls_lock:
         while len(calls) >= MAX_CALLS:
             del calls[next(iter(calls))]
@@ -56,6 +59,16 @@ def take(call: Call, text: str, slot_id: int | None) -> None:
     if after.verified_patient_id:  # nobody can go back into someone else's call
         call.earlier = [old for old in call.earlier if old.verified_patient_id in (None, after.verified_patient_id)]
     call.state, call.went_back = after, False
+
+
+def move_visit(call: Call, visit_id: int) -> None:
+    """Go straight to the times for one visit. If it has gone, stop at whatever Asha asks instead."""
+    take(call, "Change or cancel a visit", None)
+    if call.state.awaiting == "which_visit":
+        if slot := next((visit.slot for visit in call.state.upcoming if visit.id == visit_id), None):
+            take(call, full(slot.start), slot.id)
+    if call.state.awaiting == "change" and call.state.target_appointment.id == visit_id:
+        take(call, "Move it", None)
 
 
 def changed_a_visit(before: CallState, after: CallState) -> bool:

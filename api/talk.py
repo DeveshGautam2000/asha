@@ -1,12 +1,13 @@
 """/api/talk: one turn of the conversation, and going back a step."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 
 from agent.llm import LLMError
-from api import calls
+from api import calls, sessions
 from api.calls import Call
 from api.schemas import BackRequest, TalkRequest, TalkResponse
 from api.screens import CANT_READ, LOST, STEP_NUMBERS, chosen, conversation, screen
+from api.sessions import PatientSession
 
 router = APIRouter(prefix="/api/talk")
 
@@ -28,11 +29,35 @@ def out_of_date(call: Call, turn: int | None) -> bool:
     return turn is not None and turn != len(call.state.messages)
 
 
+def start(request: TalkRequest, browser: Request) -> Call:
+    """Only a link on My visits carries the patient over. Anyone else is asked who the visit is for."""
+    patient = sessions.find(browser) if request.from_visits else None
+    return calls.start(patient.patient_id, patient.name) if patient else calls.start()
+
+
+def remember_patient(before: int | None, call: Call, browser: Request, response: Response) -> None:
+    """Whoever is verified here can also open My visits. Changing who it is for signs the last patient out."""
+    state = call.state
+    if state.verified_patient_id == before:
+        return
+    if state.verified_patient_id is None:
+        sessions.sign_out(browser, response)
+    else:
+        sessions.replace(browser, response, PatientSession(state.verified_patient_id, state.patient_name))
+
+
 @router.post("")
-def talk(request: TalkRequest) -> TalkResponse:
-    call = calls.find(request.call_id) if request.call_id else calls.start()
+def talk(request: TalkRequest, browser: Request, response: Response) -> TalkResponse:
+    call = calls.find(request.call_id) if request.call_id else start(request, browser)
     if call is None:
         return show(calls.start(), LOST)
+    before = call.state.verified_patient_id
+    shown = answer(request, call)
+    remember_patient(before, call, browser, response)
+    return shown
+
+
+def answer(request: TalkRequest, call: Call) -> TalkResponse:
     with call.lock:
         if out_of_date(call, request.turn):
             return show(call)
@@ -41,6 +66,9 @@ def talk(request: TalkRequest) -> TalkResponse:
             return show(call)
         if request.choice and call.state.handoff_reason == "emergency":
             calls.after_emergency(call, request.choice)
+            return show(call)
+        if request.visit is not None and call.state.verified_patient_id and len(call.state.messages) == 1:
+            calls.move_visit(call, request.visit)
             return show(call)
         said = chosen(call.state, request.choice) if request.choice else (request.text, None)
         if said is None or said[0] is None:
@@ -53,11 +81,13 @@ def talk(request: TalkRequest) -> TalkResponse:
 
 
 @router.post("/back")
-def back(request: BackRequest) -> TalkResponse:
+def back(request: BackRequest, browser: Request, response: Response) -> TalkResponse:
     call = calls.find(request.call_id)
     if call is None:
         return show(calls.start(), LOST)
     with call.lock:
         if not out_of_date(call, request.turn):
+            before = call.state.verified_patient_id
             calls.back(call)
+            remember_patient(before, call, browser, response)
         return show(call)

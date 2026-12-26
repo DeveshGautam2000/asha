@@ -250,3 +250,11 @@ Where this section and the rest of the spec disagree, this section wins.
 - **"Larger text"** is on the Talk page only, as drawn. It enlarges everything below the header.
 - **Change or cancel (A-6):** with more than one upcoming visit, Asha asks which one instead of assuming the next. If a
   visit was cancelled meanwhile, such as in another tab, Asha says so and offers the visits that are left.
+- **My visits (A-7):** the page signs in with `POST /api/visits/sign-in` and out with `POST /api/visits/sign-out`. The
+  session is a random cookie, kept in memory, and ends after 30 unused minutes. Two failed tries lock that session.
+- **Talk and My visits** share it: being verified in Talk opens My visits. The other way round, only the links on My
+  visits (move, book) carry the patient into Talk. Any other way in still asks who the visit is for.
+- **Undo** works only for visits cancelled on My visits in the same session, while the time is free and still ahead.
+- **Visits have a reason** in mock Epic, from the orthopedics question. Without one, the page says "Visit".
+- **"After that"** lists visits booked after the next one, which the design doesn't show.
+- **Asha's own database** is `asha.sqlite` (`ASHA_DB_PATH`). It starts with `reminders`. The page says nothing is sent.

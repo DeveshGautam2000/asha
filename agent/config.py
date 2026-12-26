@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     llm_backup_models: str = ""  # separated by commas, tried in this order
     mock_epic_url: str = "http://127.0.0.1:8001"
     chroma_path: Path = Path("./chroma_data")
+    asha_db_path: Path = Path("./asha.sqlite")  # Asha's own data. Mock Epic has its own file
     asha_today: date | None = None
     mock_latency_ms: int = Field(default=0, ge=0)
     mock_error_rate: float = Field(default=0, ge=0, le=1)

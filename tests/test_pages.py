@@ -32,7 +32,7 @@ def test_pages_share_the_styles_logo_and_icons():
     for page in [*(page for _, page in staff_pages()), *(get(path).text for path in ("/", "/visits", "/nowhere"))]:
         for file in ("/tokens.css", "/app.css", "/icons/icon.svg", "/icons/favicon-32.png", "/icons/apple-touch-icon.png"):
             assert f'href="{file}"' in page
-        assert '<html lang="en">' in page and page.count("<h1>") == 1 and "$" not in page
+        assert '<html lang="en">' in page and len(re.findall(r"<h1[ >]", page)) == 1 and "$" not in page
         assert re.search(r'src="/logo/asha-logo(-white)?\.svg"', page)
 
 
@@ -74,7 +74,7 @@ def test_home_has_the_agreed_words_and_links():
     ]
 
 
-@pytest.mark.parametrize("path, name", [("/visits", "My visits"), ("/staff/sign-in", "Staff sign in")])
+@pytest.mark.parametrize("path, name", [("/staff/sign-in", "Staff sign in")])
 def test_pages_still_to_come_say_so(path, name):
     page = get(path).text
     assert f"<h1>{name}</h1>" in page and "This page isn't built yet." in page

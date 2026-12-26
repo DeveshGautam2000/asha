@@ -5,6 +5,7 @@ description = "Learning replica of a clinic scheduling assistant. Fake data only
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "chromadb",
+    "faker",
     "fastapi",
     "httpx",
     "langgraph",
@@ -19,7 +20,7 @@ dependencies = [
 asha-dev = "api.dev:main"
 
 [dependency-groups]
-dev = ["faker", "pytest"]
+dev = ["pytest"]
 
 [build-system]
 requires = ["hatchling"]

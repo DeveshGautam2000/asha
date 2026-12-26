@@ -72,6 +72,7 @@ asha/
 ├── mock_epic/
 │   ├── main.py               # FastAPI app
 │   ├── models.py             # Patient, Practitioner, Slot, Appointment
+│   ├── db.py                 # database connection
 │   ├── seed.py               # fake data generator
 │   └── db.sqlite             # gitignored
 ├── agent/

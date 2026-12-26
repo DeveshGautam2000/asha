@@ -16,6 +16,8 @@ def main() -> int:
     try:
         for app, port in (("mock_epic.main:app", epic_port), ("api.main:app", API_PORT)):
             command = [sys.executable, "-m", "uvicorn", app, "--port", str(port)]
+            if app.startswith("mock_epic"):
+                command.append("--no-access-log")  # its URLs contain names and dates of birth
             servers.append(subprocess.Popen(command))
         print(f"Asha: http://localhost:{API_PORT}  (Ctrl+C to stop)", flush=True)
         while all(server.poll() is None for server in servers):

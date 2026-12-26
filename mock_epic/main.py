@@ -1,11 +1,14 @@
 """Mock Epic: a fake patient record system."""
 
+import asyncio
+import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta
+from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query
 from pydantic import NaiveDatetime
 from sqlmodel import Session, select
 
@@ -31,8 +34,20 @@ from mock_epic.seed import seed
 
 MAX_SLOTS = 5
 
-def get_today() -> date:
-    return Settings().today()
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+def get_today(settings: Annotated[Settings, Depends(get_settings)]) -> date:
+    return settings.today()
+
+
+async def simulate_problems(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Delay or fail a request on purpose, before it can change anything."""
+    await asyncio.sleep(settings.mock_latency_ms / 1000)
+    if random.random() < settings.mock_error_rate:
+        raise HTTPException(503, "Simulated outage")
 
 
 DbSession = Annotated[Session, Depends(get_session)]
@@ -41,11 +56,13 @@ Today = Annotated[date, Depends(get_today)]
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    seed(engine, Settings().today())
+    seed(engine, get_settings().today())
     yield
 
 
 app = FastAPI(title="Mock Epic", lifespan=lifespan)
+# Every route except /health, which always answers.
+router = APIRouter(dependencies=[Depends(simulate_problems)])
 
 
 @app.get("/health")
@@ -53,7 +70,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/Patient", response_model=list[PatientRead])
+@router.get("/Patient", response_model=list[PatientRead])
 def find_patient(
     name: Annotated[str, Query(pattern=r"\S")], birthdate: date, session: DbSession
 ) -> list[Patient]:
@@ -62,7 +79,7 @@ def find_patient(
     return list(session.exec(query))
 
 
-@app.get("/Slot", response_model=list[SlotRead])
+@router.get("/Slot", response_model=list[SlotRead])
 def search_slots(
     specialty: Specialty, start: NaiveDatetime, end: date, session: DbSession, status: SlotStatus = "free"
 ) -> list[Slot]:
@@ -82,7 +99,7 @@ def search_slots(
     return list(session.exec(query))
 
 
-@app.get("/Practitioner/{practitioner_id}/week", response_model=Week)
+@router.get("/Practitioner/{practitioner_id}/week", response_model=Week)
 def clinician_week(practitioner_id: int, start: date, session: DbSession) -> dict:
     """Return all of a clinician's times in the Monday-to-Sunday week containing `start`."""
     practitioner = session.get(Practitioner, practitioner_id)
@@ -113,7 +130,7 @@ def claim_slot(session: Session, slot_id: int) -> Slot:
     return slot
 
 
-@app.post("/Appointment", status_code=201)
+@router.post("/Appointment", status_code=201)
 def book(
     request: AppointmentCreate,
     session: DbSession,
@@ -139,7 +156,7 @@ def book(
     return result
 
 
-@app.get("/Appointment", response_model=list[AppointmentRead])
+@router.get("/Appointment", response_model=list[AppointmentRead])
 def upcoming_appointments(patient: int, session: DbSession, today: Today) -> list[Appointment]:
     """Return a patient's booked visits from today onwards, earliest first."""
     query = (
@@ -162,7 +179,7 @@ def get_appointment(session: Session, appointment_id: int) -> Appointment:
     return appointment
 
 
-@app.patch("/Appointment/{appointment_id}")
+@router.patch("/Appointment/{appointment_id}")
 def reschedule(appointment_id: int, request: AppointmentMove, session: DbSession) -> AppointmentRead:
     """Move a visit to a free slot, all or nothing. Repeating a move is safe."""
     begin_write(session)
@@ -179,7 +196,7 @@ def reschedule(appointment_id: int, request: AppointmentMove, session: DbSession
     return result
 
 
-@app.delete("/Appointment/{appointment_id}", status_code=204)
+@router.delete("/Appointment/{appointment_id}", status_code=204)
 def cancel(appointment_id: int, session: DbSession) -> None:
     """Cancel a visit and free its slot. Repeating a cancellation is safe."""
     begin_write(session)
@@ -188,3 +205,6 @@ def cancel(appointment_id: int, session: DbSession) -> None:
         appointment.status = "cancelled"
         appointment.slot.status = "free"
     session.commit()
+
+
+app.include_router(router)

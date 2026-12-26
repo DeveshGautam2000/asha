@@ -5,8 +5,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine
 
+from agent.config import Settings
 from mock_epic.db import get_session
-from mock_epic.main import app, get_today
+from mock_epic.main import app, get_settings, get_today
 from mock_epic.seed import seed
 
 TODAY = date(2027, 1, 4)  # the Monday of the sample conversations
@@ -34,13 +35,16 @@ def file_engine(tmp_path):
 def client_for():
     """Return a function that gives a mock Epic client using the given database."""
 
-    def make(engine):
+    def make(engine, latency_ms=0, error_rate=0):
+        settings = Settings(_env_file=None, mock_latency_ms=latency_ms, mock_error_rate=error_rate)
+
         def session():
             with Session(engine) as session:
                 yield session
 
         app.dependency_overrides[get_session] = session
         app.dependency_overrides[get_today] = lambda: TODAY
+        app.dependency_overrides[get_settings] = lambda: settings
         return TestClient(app)
 
     yield make

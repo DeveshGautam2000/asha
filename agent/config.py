@@ -3,7 +3,7 @@
 from datetime import date
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     mock_epic_url: str = "http://127.0.0.1:8001"
     chroma_path: Path = Path("./chroma_data")
     asha_today: date | None = None
+    mock_latency_ms: int = Field(default=0, ge=0)
+    mock_error_rate: float = Field(default=0, ge=0, le=1)
 
     def today(self) -> date:
         return self.asha_today or date.today()

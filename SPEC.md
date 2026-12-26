@@ -21,7 +21,7 @@ OpenRouter account. Everything else runs locally.
 | Language | Python 3.12 (pinned in `.python-version`) |
 | Package manager | `uv` (fallback: `pip` + `venv`) |
 | Agent orchestration | LangGraph |
-| LLM | OpenRouter free models, through its OpenAI-compatible API. Model, backup model, URL and key are set in `.env`. The model must support structured outputs. No local model. |
+| LLM | OpenRouter free models, through its OpenAI-compatible API. Model, backup models, URL and key are set in `.env`. Every model must support structured outputs. No local model. |
 | Mock EHR ("mock Epic") | FastAPI + SQLite (SQLModel), FHIR-like resource names: `Patient`, `Practitioner`, `Slot`, `Appointment` |
 | FAQ / RAG | ChromaDB (local, persistent) + its built-in ONNX `all-MiniLM-L6-v2` embeddings (no PyTorch) |
 | UI | Browser chat window: one page of plain HTML, CSS and JavaScript, served by FastAPI. No Node, no build step. See section 9. |
@@ -112,7 +112,7 @@ Each story has acceptance criteria (AC). A story is done only when its AC pass a
 **US-0.1 Project scaffold**
 As a developer, I want a runnable skeleton so that I can start building immediately.
 - AC1: `uv sync` installs everything.
-- AC2: `.env.example` lists every setting (LLM model, backup model, API base URL and key, mock Epic URL, Chroma path, fixed "today").
+- AC2: `.env.example` lists every setting (LLM model, backup models, API base URL and key, mock Epic URL, Chroma path, fixed "today").
 - AC3: `uv run asha-dev` starts mock Epic and the agent API, and the chat page opens at `http://localhost:8000` (a placeholder reply is fine at this stage).
 - AC4: `CLAUDE.md` documents commands, conventions and the "fake data only" rule.
 

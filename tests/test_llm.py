@@ -46,12 +46,12 @@ def openrouter(monkeypatch):
         http_client=httpx.Client(transport=httpx.MockTransport(fake.handle)),
     )
     monkeypatch.setattr(llm, "get_client", lambda: client)
-    use_settings(monkeypatch, llm_model="main", llm_backup_model="backup")
+    use_settings(monkeypatch, llm_model="main", llm_backup_models="backup, second")
     return fake
 
 
 def use_settings(monkeypatch, **values):
-    settings = Settings(_env_file=None, **{"llm_model": None, "llm_backup_model": None, "llm_api_key": None, **values})
+    settings = Settings(_env_file=None, **{"llm_model": None, "llm_backup_models": "", "llm_api_key": None, **values})
     monkeypatch.setattr(llm, "get_settings", lambda: settings)
 
 
@@ -85,20 +85,36 @@ def test_the_backup_model_is_tried_when_the_main_one_fails(openrouter, failure):
     assert [(r["model"], r["reasoning"]["effort"]) for r in openrouter.requests] == [("main", "none"), ("backup", "low")]
 
 
-def test_when_both_fail_the_error_does_not_repeat_the_conversation(openrouter):
-    openrouter.replies = [completion("secret words"), httpx.Response(429, json={"error": {"message": "secret words"}})]
+def test_every_backup_is_tried_in_order_then_the_main_model_again(openrouter):
+    openrouter.replies = [httpx.Response(429, json={}) for _ in range(3)] + [completion(GOOD)]
+    assert llm.ask_json(MESSAGES, Answer) == Answer(colour="blue")
+    assert [request["model"] for request in openrouter.requests] == ["main", "backup", "second", "main"]
+
+
+def test_stops_in_time_for_the_chat_page(openrouter, monkeypatch):
+    clock = iter([0, 0, 20, 40, 49.5])  # start, then before each try
+    monkeypatch.setattr(llm.time, "monotonic", lambda: next(clock))
+    openrouter.replies = [httpx.ReadTimeout("slow") for _ in range(3)]
+    with pytest.raises(llm.LLMError, match="out of time"):
+        llm.ask_json(MESSAGES, Answer)
+    assert len(openrouter.requests) == 3
+
+
+def test_when_all_fail_the_error_does_not_repeat_the_conversation(openrouter):
+    limit = httpx.Response(429, json={"error": {"message": "secret words"}})
+    openrouter.replies = [completion("secret words"), limit, limit, limit]
     with pytest.raises(llm.LLMError) as error:
         llm.ask_json(MESSAGES, Answer)
-    assert str(error.value) == "main: ValidationError; backup: RateLimitError"
+    assert str(error.value) == "main: ValidationError; backup: RateLimitError; second: RateLimitError; main: RateLimitError"
     assert error.value.__suppress_context__
 
 
-def test_works_without_a_backup_model(openrouter, monkeypatch):
+def test_without_backups_the_main_model_gets_a_second_try(openrouter, monkeypatch):
     use_settings(monkeypatch, llm_model="main")
-    openrouter.replies = [httpx.Response(503, text="down")]
+    openrouter.replies = [httpx.Response(503, text="down"), httpx.Response(503, text="down")]
     with pytest.raises(llm.LLMError):
         llm.ask_json(MESSAGES, Answer)
-    assert len(openrouter.requests) == 1
+    assert len(openrouter.requests) == 2
 
 
 def test_a_missing_model_is_explained(monkeypatch):

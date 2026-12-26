@@ -1,5 +1,6 @@
 """The language model, reached through OpenRouter's OpenAI-compatible API."""
 
+import time
 from functools import lru_cache
 
 from openai import OpenAI, OpenAIError
@@ -7,7 +8,8 @@ from pydantic import BaseModel, ValidationError
 
 from agent.config import get_settings
 
-TIMEOUT_SECONDS = 20  # per model; the chat page gives up after 60
+TIMEOUT_SECONDS = 20  # for one model
+TOTAL_SECONDS = 50  # for all of them together; the chat page gives up after 60
 
 
 class LLMError(Exception):
@@ -23,26 +25,35 @@ def get_client() -> OpenAI:
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key.get_secret_value(),
         timeout=TIMEOUT_SECONDS,
-        max_retries=0,  # we try the backup model instead
+        max_retries=0,  # we try the backup models instead
     )
 
 
 def ask_json[T: BaseModel](messages: list[dict[str, str]], answer: type[T]) -> T:
-    """Ask for a reply in the shape of `answer`, trying the backup model if the main one fails."""
+    """Ask for a reply in the shape of `answer`.
+
+    If the main model fails, each backup is tried in turn, then the main model once more.
+    """
     settings = get_settings()
-    # Thinking off is much faster. The backup may be a model that can't turn it off.
-    choices = ((settings.llm_model, "none"), (settings.llm_backup_model, "low"))
-    models = [(model, effort) for model, effort in choices if model]
-    if not models:
+    if not settings.llm_model:
         raise LLMError("LLM_MODEL is not set in .env")
+    # Thinking off is much faster, but some of the backups can't turn it off.
+    main = (settings.llm_model, "none")
+    backups = [(name.strip(), "low") for name in settings.llm_backup_models.split(",") if name.strip()]
     client = get_client()
     problems = []
-    for model, effort in models:
+    deadline = time.monotonic() + TOTAL_SECONDS
+    for model, effort in [main, *backups, main]:
+        time_left = deadline - time.monotonic()
+        if time_left < 1:
+            problems.append("out of time")
+            break
         try:
             response = client.chat.completions.create(
                 model=model,
                 messages=messages,
                 temperature=0,
+                timeout=min(TIMEOUT_SECONDS, time_left),
                 max_tokens=4000,  # free models often think first, which counts towards this
                 response_format={
                     "type": "json_schema",
